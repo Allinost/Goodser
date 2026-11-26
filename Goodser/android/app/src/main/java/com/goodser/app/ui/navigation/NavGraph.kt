@@ -22,6 +22,7 @@ import com.goodser.app.ui.inventory.InventoryListScreen
 import com.goodser.app.ui.inventory.ProductDetailScreen
 import com.goodser.app.ui.inventory.ProductEditScreen
 import com.goodser.app.ui.outbound.*
+import com.goodser.app.ui.scan.ScanScreen
 import com.goodser.app.ui.settings.*
 import com.goodser.app.util.TokenManager
 import kotlinx.coroutines.launch
@@ -114,6 +115,17 @@ fun GoodserNavGraph() {
             composable(Screen.Inventory.route) {
                 InventoryListScreen(
                     appViewModel = appViewModel,
+                    onProductClick = { productId ->
+                        navController.navigate(Screen.ProductDetail.createRoute(productId))
+                    },
+                    onScan = { navController.navigate(Screen.Scan.route) }
+                )
+            }
+            composable(Screen.Scan.route) {
+                ScanScreen(
+                    inventoryId = appState.currentInventory?.id ?: "",
+                    inventoryName = appState.currentInventory?.name ?: "",
+                    onBack = { navController.popBackStack() },
                     onProductClick = { productId ->
                         navController.navigate(Screen.ProductDetail.createRoute(productId))
                     }

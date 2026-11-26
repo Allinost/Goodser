@@ -4,9 +4,11 @@ import com.goodser.app.data.model.*
 import com.goodser.app.data.model.GoodserTag
 import okhttp3.MultipartBody
 import retrofit2.http.Body
+import retrofit2.http.GET
 import retrofit2.http.Multipart
 import retrofit2.http.POST
 import retrofit2.http.Part
+import retrofit2.http.Path
 
 interface GoodserApi {
     // Inventories
@@ -112,6 +114,18 @@ interface GoodserApi {
     @Multipart
     @POST("zzz-goodser/legacy/uploadImage")
     suspend fun uploadImage(@Part image: MultipartBody.Part): ApiResponse<UploadImageResp>
+
+    // Recognition
+    @Multipart
+    @POST("zzz-goodser/inventories/{inventoryId}/recognitions")
+    suspend fun createRecognition(
+        @Path("inventoryId") inventoryId: String,
+        @Part image: MultipartBody.Part,
+        @Part("mode") mode: okhttp3.RequestBody
+    ): ApiResponse<RecognitionJob>
+
+    @GET("zzz-goodser/recognitions/{jobId}")
+    suspend fun getRecognition(@Path("jobId") jobId: String): ApiResponse<RecognitionJob>
 
     // Sync
     @POST("zzz-goodser/syncAll")

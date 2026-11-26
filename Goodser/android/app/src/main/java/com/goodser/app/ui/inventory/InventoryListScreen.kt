@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Refresh
@@ -37,6 +38,7 @@ import com.goodser.app.ui.theme.*
 fun InventoryListScreen(
     appViewModel: AppViewModel,
     onProductClick: (String) -> Unit,
+    onScan: () -> Unit = {},
     viewModel: InventoryListViewModel = viewModel()
 ) {
     val appState by appViewModel.state.collectAsState()
@@ -104,6 +106,9 @@ fun InventoryListScreen(
                         Text("删除", fontSize = 12.sp, color = Error)
                     }
                     Spacer(Modifier.weight(1f))
+                    IconButton(onClick = onScan) {
+                        Icon(Icons.Default.CameraAlt, "拍照识别", tint = Primary, modifier = Modifier.size(22.dp))
+                    }
                     IconButton(onClick = { viewModel.search() }) {
                         Icon(Icons.Default.Refresh, "刷新", tint = TextSecondary, modifier = Modifier.size(20.dp))
                     }
