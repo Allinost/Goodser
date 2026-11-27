@@ -1,6 +1,9 @@
 package com.goodser.app.data.repository
 
 import com.goodser.app.data.api.RetrofitClient
+import com.goodser.app.data.model.RecognitionApplyItem
+import com.goodser.app.data.model.RecognitionApplyReq
+import com.goodser.app.data.model.RecognitionConfirmReq
 import com.goodser.app.data.model.RecognitionJob
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
@@ -8,14 +11,14 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 
 class RecognitionRepository {
-    suspend fun create(inventoryId: String, file: File): Result<RecognitionJob> = runCatching {
+    suspend fun create(inventoryId: String, file: File, mode: String = "multi"): Result<RecognitionJob> = runCatching {
         val part = MultipartBody.Part.createFormData(
             "image",
             file.name,
             file.readBytes().toRequestBody("image/jpeg".toMediaTypeOrNull())
         )
-        val mode = "multi".toRequestBody("text/plain".toMediaTypeOrNull())
-        val resp = RetrofitClient.callWithFailover { it.createRecognition(inventoryId, part, mode) }
+        val modeBody = mode.toRequestBody("text/plain".toMediaTypeOrNull())
+        val resp = RetrofitClient.callWithFailover { it.createRecognition(inventoryId, part, modeBody) }
         if (resp.code == 0 && resp.data != null) resp.data
         else throw Exception(resp.message ?: "创建识别任务失败")
     }
@@ -24,5 +27,26 @@ class RecognitionRepository {
         val resp = RetrofitClient.callWithFailover { it.getRecognition(jobId) }
         if (resp.code == 0 && resp.data != null) resp.data
         else throw Exception(resp.message ?: "查询识别结果失败")
+    }
+
+    suspend fun confirm(
+        jobId: String,
+        itemId: Long,
+        productId: String? = null,
+        quantity: Int? = null,
+        confirmed: Boolean? = null
+    ): Result<RecognitionJob> = runCatching {
+        val req = RecognitionConfirmReq(productId = productId, quantity = quantity, confirmed = confirmed)
+        val resp = RetrofitClient.callWithFailover { it.confirmRecognitionItem(jobId, itemId, req) }
+        if (resp.code == 0 && resp.data != null) resp.data
+        else throw Exception(resp.message ?: "更新识别项失败")
+    }
+
+    suspend fun apply(jobId: String, items: List<RecognitionApplyItem>): Result<RecognitionJob> = runCatching {
+        val resp = RetrofitClient.callWithFailover {
+            it.applyRecognition(jobId, RecognitionApplyReq(items = items))
+        }
+        if (resp.code == 0 && resp.data != null) resp.data
+        else throw Exception(resp.message ?: "提交识别结果失败")
     }
 }

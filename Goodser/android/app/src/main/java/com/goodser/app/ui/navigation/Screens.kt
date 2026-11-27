@@ -41,6 +41,9 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     object StatusCodes : Screen("status_codes", "状态编码管理")
     object ServerConfig : Screen("server_config", "服务器配置")
     object Scan : Screen("scan", "拍照识别")
+    object RecognitionReview : Screen("recognition_review/{jobId}", "识别复核") {
+        fun createRoute(jobId: String) = "recognition_review/$jobId"
+    }
 }
 
 data class BottomNavItem(

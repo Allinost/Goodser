@@ -44,11 +44,20 @@ fun ScanScreen(
     inventoryName: String,
     onBack: () -> Unit,
     onProductClick: (String) -> Unit,
+    onReview: (String) -> Unit,
     viewModel: ScanViewModel = viewModel()
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val state by viewModel.state.collectAsState()
+
+    LaunchedEffect(state.job?.jobId, state.job?.status) {
+        val job = state.job ?: return@LaunchedEffect
+        if (job.status == "succeeded" && job.jobId.isNotBlank()) {
+            viewModel.reset()
+            onReview(job.jobId)
+        }
+    }
 
     var hasPermission by remember {
         mutableStateOf(
@@ -225,8 +234,8 @@ fun ScanScreen(
         Surface(shadowElevation = 8.dp) {
             Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
                 ResultPanel(
-                    groups = state.job?.result?.groups.orEmpty(),
-                    items = state.job?.result?.items.orEmpty(),
+                    groups = state.job?.groups.orEmpty(),
+                    items = state.job?.items.orEmpty(),
                     onProductClick = onProductClick
                 )
                 Spacer(Modifier.height(10.dp))

@@ -127,6 +127,19 @@ interface GoodserApi {
     @GET("zzz-goodser/recognitions/{jobId}")
     suspend fun getRecognition(@Path("jobId") jobId: String): ApiResponse<RecognitionJob>
 
+    @POST("zzz-goodser/recognitions/{jobId}/items/{itemId}/confirm")
+    suspend fun confirmRecognitionItem(
+        @Path("jobId") jobId: String,
+        @Path("itemId") itemId: Long,
+        @Body req: RecognitionConfirmReq
+    ): ApiResponse<RecognitionJob>
+
+    @POST("zzz-goodser/recognitions/{jobId}/apply")
+    suspend fun applyRecognition(
+        @Path("jobId") jobId: String,
+        @Body req: RecognitionApplyReq
+    ): ApiResponse<RecognitionJob>
+
     // Sync
     @POST("zzz-goodser/syncAll")
     suspend fun syncAll(): ApiResponse<SyncAllResp>

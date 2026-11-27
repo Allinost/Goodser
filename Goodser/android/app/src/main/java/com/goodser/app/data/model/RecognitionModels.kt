@@ -12,15 +12,19 @@ data class RecognitionBox(
 
 data class RecognitionCandidate(
     @SerializedName("product_id") val productId: String? = null,
-    @SerializedName("catalog_item_id") val catalogItemId: String? = null,
+    @SerializedName("source_type") val sourceType: String? = null,
+    @SerializedName("source_id") val sourceId: String? = null,
     @SerializedName("name") val name: String? = null,
     @SerializedName("code") val code: String? = null,
     @SerializedName("image_url") val imageUrl: String? = null,
     @SerializedName("score") val score: Double = 0.0
-)
+) {
+    val displayName: String get() = name ?: code ?: productId?.take(8) ?: "未知商品"
+}
 
 data class RecognitionItem(
     @SerializedName("id") val id: Long? = null,
+    @SerializedName("job_id") val jobId: String? = null,
     @SerializedName("box") val box: RecognitionBox? = null,
     @SerializedName("crop_url") val cropUrl: String? = null,
     @SerializedName("product_id") val productId: String? = null,
@@ -39,8 +43,10 @@ data class RecognitionGroup(
     @SerializedName("image_url") val imageUrl: String? = null,
     @SerializedName("quantity") val quantity: Int = 1,
     @SerializedName("score") val score: Double = 0.0,
-    @SerializedName("item_indexes") val itemIndexes: List<Int>? = null
-)
+    @SerializedName("item_ids") val itemIds: List<Long>? = null
+) {
+    val displayName: String get() = name ?: code ?: productId?.take(8) ?: "未匹配"
+}
 
 data class RecognitionResult(
     @SerializedName("items") val items: List<RecognitionItem>? = null,
@@ -48,14 +54,37 @@ data class RecognitionResult(
 )
 
 data class RecognitionJob(
-    @SerializedName("_id") val id: String? = null,
-    @SerializedName("id") val idAlt: String? = null,
+    @SerializedName("id") val id: String? = null,
+    @SerializedName("_id") val idAlt: String? = null,
     @SerializedName("inventory_id") val inventoryId: String? = null,
     @SerializedName("image_url") val imageUrl: String? = null,
     @SerializedName("mode") val mode: String = "multi",
     @SerializedName("status") val status: String = "pending",
     @SerializedName("result") val result: RecognitionResult? = null,
-    @SerializedName("error") val error: String? = null
+    @SerializedName("error") val error: String? = null,
+    @SerializedName("items") val items: List<RecognitionItem>? = null,
+    @SerializedName("groups") val groups: List<RecognitionGroup>? = null
 ) {
     val jobId: String get() = id ?: idAlt ?: ""
+    val isRunning: Boolean get() = status == "pending" || status == "processing"
+    val isFinished: Boolean get() = status == "succeeded" || status == "failed" || status == "applied"
 }
+
+/** 人工确认/修改单个识别项。 */
+data class RecognitionConfirmReq(
+    @SerializedName("product_id") val productId: String? = null,
+    @SerializedName("quantity") val quantity: Int? = null,
+    @SerializedName("confirmed") val confirmed: Boolean? = null
+)
+
+/** 提交复核结果，后端返回入库草稿（不直接改库存）。 */
+data class RecognitionApplyReq(
+    @SerializedName("items") val items: List<RecognitionApplyItem>
+)
+
+data class RecognitionApplyItem(
+    @SerializedName("item_id") val itemId: Long,
+    @SerializedName("product_id") val productId: String? = null,
+    @SerializedName("quantity") val quantity: Int? = null,
+    @SerializedName("confirmed") val confirmed: Boolean? = null
+)

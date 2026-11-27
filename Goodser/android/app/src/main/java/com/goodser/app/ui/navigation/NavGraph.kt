@@ -22,6 +22,7 @@ import com.goodser.app.ui.inventory.InventoryListScreen
 import com.goodser.app.ui.inventory.ProductDetailScreen
 import com.goodser.app.ui.inventory.ProductEditScreen
 import com.goodser.app.ui.outbound.*
+import com.goodser.app.ui.scan.RecognitionReviewScreen
 import com.goodser.app.ui.scan.ScanScreen
 import com.goodser.app.ui.settings.*
 import com.goodser.app.util.TokenManager
@@ -125,6 +126,22 @@ fun GoodserNavGraph() {
                 ScanScreen(
                     inventoryId = appState.currentInventory?.id ?: "",
                     inventoryName = appState.currentInventory?.name ?: "",
+                    onBack = { navController.popBackStack() },
+                    onProductClick = { productId ->
+                        navController.navigate(Screen.ProductDetail.createRoute(productId))
+                    },
+                    onReview = { jobId ->
+                        navController.navigate(Screen.RecognitionReview.createRoute(jobId))
+                    }
+                )
+            }
+            composable(
+                Screen.RecognitionReview.route,
+                arguments = listOf(navArgument("jobId") { type = NavType.StringType })
+            ) {
+                val jobId = it.arguments?.getString("jobId") ?: ""
+                RecognitionReviewScreen(
+                    jobId = jobId,
                     onBack = { navController.popBackStack() },
                     onProductClick = { productId ->
                         navController.navigate(Screen.ProductDetail.createRoute(productId))
