@@ -18,6 +18,7 @@ import com.goodser.app.ui.AppViewModel
 import com.goodser.app.ui.auth.LoginScreen
 import com.goodser.app.ui.auth.RegisterScreen
 import com.goodser.app.ui.inbound.*
+import com.goodser.app.ui.export.ExportScreen
 import com.goodser.app.ui.inventory.InventoryListScreen
 import com.goodser.app.ui.inventory.ProductDetailScreen
 import com.goodser.app.ui.inventory.ProductEditScreen
@@ -119,7 +120,8 @@ fun GoodserNavGraph() {
                     onProductClick = { productId ->
                         navController.navigate(Screen.ProductDetail.createRoute(productId))
                     },
-                    onScan = { navController.navigate(Screen.Scan.route) }
+                    onScan = { navController.navigate(Screen.Scan.route) },
+                    onExport = { navController.navigate(Screen.Export.route) }
                 )
             }
             composable(Screen.Scan.route) {
@@ -146,6 +148,13 @@ fun GoodserNavGraph() {
                     onProductClick = { productId ->
                         navController.navigate(Screen.ProductDetail.createRoute(productId))
                     }
+                )
+            }
+            composable(Screen.Export.route) {
+                ExportScreen(
+                    inventoryId = appState.currentInventory?.id ?: "",
+                    inventoryName = appState.currentInventory?.name ?: "",
+                    onBack = { navController.popBackStack() }
                 )
             }
             composable(

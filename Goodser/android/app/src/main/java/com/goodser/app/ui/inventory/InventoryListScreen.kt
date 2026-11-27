@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
@@ -39,6 +40,7 @@ fun InventoryListScreen(
     appViewModel: AppViewModel,
     onProductClick: (String) -> Unit,
     onScan: () -> Unit = {},
+    onExport: () -> Unit = {},
     viewModel: InventoryListViewModel = viewModel()
 ) {
     val appState by appViewModel.state.collectAsState()
@@ -108,6 +110,9 @@ fun InventoryListScreen(
                     Spacer(Modifier.weight(1f))
                     IconButton(onClick = onScan) {
                         Icon(Icons.Default.CameraAlt, "拍照识别", tint = Primary, modifier = Modifier.size(22.dp))
+                    }
+                    IconButton(onClick = onExport) {
+                        Icon(Icons.Default.Download, "导出平铺图", tint = TextSecondary, modifier = Modifier.size(20.dp))
                     }
                     IconButton(onClick = { viewModel.search() }) {
                         Icon(Icons.Default.Refresh, "刷新", tint = TextSecondary, modifier = Modifier.size(20.dp))

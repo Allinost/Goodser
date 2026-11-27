@@ -9,6 +9,7 @@ import retrofit2.http.Multipart
 import retrofit2.http.POST
 import retrofit2.http.Part
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 interface GoodserApi {
     // Inventories
@@ -143,4 +144,26 @@ interface GoodserApi {
     // Sync
     @POST("zzz-goodser/syncAll")
     suspend fun syncAll(): ApiResponse<SyncAllResp>
+
+    // Export
+    @POST("zzz-goodser/inventories/{inventoryId}/exports/preview")
+    suspend fun previewExport(
+        @Path("inventoryId") inventoryId: String,
+        @Body req: ExportRequest
+    ): ApiResponse<ExportPreview>
+
+    @POST("zzz-goodser/inventories/{inventoryId}/exports")
+    suspend fun createExport(
+        @Path("inventoryId") inventoryId: String,
+        @Body req: ExportRequest
+    ): ApiResponse<ExportJob>
+
+    @GET("zzz-goodser/exports/{eid}")
+    suspend fun getExport(@Path("eid") jobId: String): ApiResponse<ExportJob>
+
+    @GET("zzz-goodser/inventories/{inventoryId}/exports")
+    suspend fun listExports(
+        @Path("inventoryId") inventoryId: String,
+        @Query("limit") limit: Int = 20
+    ): ApiResponse<List<ExportJob>>
 }
