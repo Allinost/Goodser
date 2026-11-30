@@ -16,8 +16,9 @@ data class ScanUiState(
     val error: String? = null
 )
 
-class ScanViewModel : ViewModel() {
-    private val repo = RecognitionRepository()
+class ScanViewModel @JvmOverloads constructor(
+    private val repo: RecognitionRepository = RecognitionRepository(),
+) : ViewModel() {
     private val _state = MutableStateFlow(ScanUiState())
     val state: StateFlow<ScanUiState> = _state
 

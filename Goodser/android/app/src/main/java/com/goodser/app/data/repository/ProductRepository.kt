@@ -8,8 +8,8 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 
-class ProductRepository {
-    suspend fun loadProducts(inventoryId: String, page: Int = 1, pageSize: Int = 20): Result<PaginatedResp<Product>> = runCatching {
+open class ProductRepository {
+    open suspend fun loadProducts(inventoryId: String, page: Int = 1, pageSize: Int = 20): Result<PaginatedResp<Product>> = runCatching {
         val resp = RetrofitClient.callWithFailover { it.loadProducts(PaginatedReq(inventoryId, page, pageSize)) }
         if (resp.code == 0 && resp.data != null) resp.data
         else throw Exception(resp.message ?: "加载商品失败")

@@ -10,8 +10,8 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 
-class RecognitionRepository {
-    suspend fun create(inventoryId: String, file: File, mode: String = "multi"): Result<RecognitionJob> = runCatching {
+open class RecognitionRepository {
+    open suspend fun create(inventoryId: String, file: File, mode: String = "multi"): Result<RecognitionJob> = runCatching {
         val part = MultipartBody.Part.createFormData(
             "image",
             file.name,
@@ -23,13 +23,13 @@ class RecognitionRepository {
         else throw Exception(resp.message ?: "创建识别任务失败")
     }
 
-    suspend fun get(jobId: String): Result<RecognitionJob> = runCatching {
+    open suspend fun get(jobId: String): Result<RecognitionJob> = runCatching {
         val resp = RetrofitClient.callWithFailover { it.getRecognition(jobId) }
         if (resp.code == 0 && resp.data != null) resp.data
         else throw Exception(resp.message ?: "查询识别结果失败")
     }
 
-    suspend fun confirm(
+    open suspend fun confirm(
         jobId: String,
         itemId: Long,
         productId: String? = null,
@@ -42,7 +42,7 @@ class RecognitionRepository {
         else throw Exception(resp.message ?: "更新识别项失败")
     }
 
-    suspend fun apply(jobId: String, items: List<RecognitionApplyItem>): Result<RecognitionJob> = runCatching {
+    open suspend fun apply(jobId: String, items: List<RecognitionApplyItem>): Result<RecognitionJob> = runCatching {
         val resp = RetrofitClient.callWithFailover {
             it.applyRecognition(jobId, RecognitionApplyReq(items = items))
         }

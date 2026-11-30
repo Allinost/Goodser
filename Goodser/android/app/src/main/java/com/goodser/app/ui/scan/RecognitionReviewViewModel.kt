@@ -39,8 +39,9 @@ data class RecognitionReviewUiState(
     val canApply: Boolean get() = confirmedKinds > 0 && !applying
 }
 
-class RecognitionReviewViewModel : ViewModel() {
-    private val repo = RecognitionRepository()
+class RecognitionReviewViewModel @JvmOverloads constructor(
+    private val repo: RecognitionRepository = RecognitionRepository(),
+) : ViewModel() {
     private val _state = MutableStateFlow(RecognitionReviewUiState())
     val state: StateFlow<RecognitionReviewUiState> = _state
     private var loadedJobId = ""

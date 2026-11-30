@@ -43,9 +43,10 @@ data class ExportUiState(
     val canSubmit: Boolean get() = selectedCount > 0 && !submitting
 }
 
-class ExportViewModel : ViewModel() {
-    private val exportRepo = ExportRepository()
-    private val productRepo = ProductRepository()
+class ExportViewModel @JvmOverloads constructor(
+    private val exportRepo: ExportRepository = ExportRepository(),
+    private val productRepo: ProductRepository = ProductRepository(),
+) : ViewModel() {
     private val _state = MutableStateFlow(ExportUiState())
     val state: StateFlow<ExportUiState> = _state
     private var loadedInventory = ""
