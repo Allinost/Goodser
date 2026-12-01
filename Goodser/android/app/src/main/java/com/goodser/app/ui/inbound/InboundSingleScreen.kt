@@ -46,6 +46,7 @@ private val ZONES = listOf("A", "B", "C", "D", "E", "F", "G", "H")
 @Composable
 fun InboundSingleScreen(
     currentInventoryId: String,
+    currentInventoryName: String = "",
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -98,7 +99,7 @@ fun InboundSingleScreen(
             TopAppBar(
                 title = { Text("新增入库") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Primary, titleContentColor = OnPrimary, navigationIconContentColor = OnPrimary)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Surface, titleContentColor = TextPrimary, navigationIconContentColor = TextPrimary)
             )
         }
     ) { padding ->
@@ -107,7 +108,7 @@ fun InboundSingleScreen(
                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp).background(Background)
             ) {
                 Text("入库目录", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TextPrimary)
-                Text(currentInventoryId.ifBlank { "未选择" }, fontSize = 13.sp, color = TextSecondary)
+                Text(currentInventoryName.ifBlank { if (currentInventoryId.isBlank()) "未选择" else "当前库存" }, fontSize = 13.sp, color = TextSecondary)
                 Spacer(Modifier.height(16.dp))
 
                 Card(shape = RoundedCornerShape(12.dp)) {

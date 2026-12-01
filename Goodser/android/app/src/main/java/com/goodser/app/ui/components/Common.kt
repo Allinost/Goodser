@@ -18,7 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
 import com.goodser.app.ui.theme.*
 
 fun resolveImageUrl(url: String?): String? {
@@ -35,13 +35,32 @@ fun NetworkImage(
 ) {
     val resolved = resolveImageUrl(url)
     if (resolved != null) {
-        AsyncImage(
+        SubcomposeAsyncImage(
             model = resolved,
             contentDescription = contentDescription,
             modifier = modifier
                 .clip(RoundedCornerShape(8.dp))
                 .background(Color(0xFFF0F0F0)),
-            contentScale = contentScale
+            contentScale = contentScale,
+            loading = {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.dp,
+                        color = Primary
+                    )
+                }
+            },
+            error = {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Outlined.BrokenImage,
+                        contentDescription = null,
+                        tint = Color(0xFFCCCCCC),
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
+            }
         )
     } else {
         Box(

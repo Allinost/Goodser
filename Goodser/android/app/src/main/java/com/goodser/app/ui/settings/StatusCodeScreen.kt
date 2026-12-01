@@ -55,7 +55,7 @@ fun StatusCodeScreen(onBack: () -> Unit) {
                 title = { Text("状态编码管理") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") } },
                 actions = { IconButton(onClick = { showCreate = true }) { Icon(Icons.Default.Add, "添加") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Primary, titleContentColor = OnPrimary, navigationIconContentColor = OnPrimary, actionIconContentColor = OnPrimary)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Surface, titleContentColor = TextPrimary, navigationIconContentColor = TextPrimary, actionIconContentColor = TextPrimary)
             )
         }
     ) { padding ->

@@ -9,16 +9,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.LibraryAdd
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.goodser.app.data.model.InboundLog
 import com.goodser.app.data.repository.InboundRepository
 import com.goodser.app.ui.components.PullRefreshBox
+import com.goodser.app.ui.components.formatDateTime
 import com.goodser.app.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -59,7 +64,7 @@ fun InboundHomeScreen(
         topBar = {
             TopAppBar(
                 title = { Text("入库") },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Primary, titleContentColor = OnPrimary)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Surface, titleContentColor = TextPrimary)
             )
         }
     ) { padding ->
@@ -70,21 +75,21 @@ fun InboundHomeScreen(
         ) {
             LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 item {
-                    Card(modifier = Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(12.dp)) {
+                    Card(modifier = Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Surface)) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text("选择入库方式", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TextPrimary)
                             Spacer(Modifier.height(16.dp))
-                            InboundMethodItem(icon = "📝", name = "单独新增", desc = "录入单个商品信息", onClick = onSingle)
+                            InboundMethodItem(icon = Icons.Default.EditNote, name = "单独新增", desc = "录入单个商品信息", onClick = onSingle)
                             HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp), color = Background)
-                            InboundMethodItem(icon = "📋", name = "批量新增", desc = "一次添加多个商品", onClick = onBatch)
+                            InboundMethodItem(icon = Icons.Default.LibraryAdd, name = "批量新增", desc = "一次添加多个商品", onClick = onBatch)
                             HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp), color = Background)
-                            InboundMethodItem(icon = "🔍", name = "搜索导入", desc = "搜索已有商品导入新库存", onClick = onSearch)
+                            InboundMethodItem(icon = Icons.Default.Search, name = "搜索导入", desc = "搜索已有商品导入新库存", onClick = onSearch)
                         }
                     }
                 }
 
                 item {
-                    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = RoundedCornerShape(12.dp)) {
+                    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Surface)) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("最近入库记录", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TextPrimary, modifier = Modifier.weight(1f))
@@ -106,12 +111,12 @@ fun InboundHomeScreen(
 }
 
 @Composable
-private fun InboundMethodItem(icon: String, name: String, desc: String, onClick: () -> Unit) {
+private fun InboundMethodItem(icon: ImageVector, name: String, desc: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(icon, fontSize = 22.sp)
+        Icon(icon, contentDescription = null, tint = Primary, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(name, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = TextPrimary)
@@ -132,12 +137,16 @@ private fun LogItem(log: InboundLog, onClick: () -> Unit) {
                 when (log.type) { "single" -> "单独新增"; "batch" -> "批量新增"; "search" -> "搜索导入"; else -> log.type },
                 fontWeight = FontWeight.Medium, fontSize = 14.sp, color = TextPrimary
             )
-            val names = log.items?.take(3)?.map { it.productName }?.joinToString(", ") ?: ""
+            val names = log.items?.take(3)
+                ?.mapNotNull { it.productName?.takeIf { name -> name.isNotBlank() && name != "null" } }
+                ?.joinToString(", ")
+                .orEmpty()
             if (names.isNotBlank()) Text(names, fontSize = 12.sp, color = TextSecondary, maxLines = 1)
+            else Text("查看明细", fontSize = 12.sp, color = TextSecondary, maxLines = 1)
         }
         Column(horizontalAlignment = Alignment.End) {
             Text("+${log.items?.sumOf { it.quantity } ?: 0}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Success)
-            Text(log.createdAt.take(16), fontSize = 11.sp, color = TextSecondary)
+            Text(formatDateTime(log.createdAt), fontSize = 11.sp, color = TextSecondary)
         }
         Icon(Icons.Default.ChevronRight, null, tint = TextSecondary, modifier = Modifier.size(18.dp).padding(start = 4.dp))
     }

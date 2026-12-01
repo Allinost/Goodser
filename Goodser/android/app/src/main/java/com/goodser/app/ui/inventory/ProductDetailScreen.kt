@@ -41,6 +41,7 @@ import com.goodser.app.ui.components.ConfirmDialog
 import com.goodser.app.ui.components.InputDialog
 import com.goodser.app.ui.components.NetworkImage
 import com.goodser.app.ui.components.PullRefreshBox
+import com.goodser.app.ui.components.formatDateTime
 import com.goodser.app.ui.components.resolveImageUrl
 import com.goodser.app.ui.theme.*
 import kotlinx.coroutines.launch
@@ -94,8 +95,8 @@ fun ProductDetailScreen(
                 title = { Text("商品详情") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") } },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Primary, titleContentColor = OnPrimary,
-                    navigationIconContentColor = OnPrimary
+                    containerColor = Surface, titleContentColor = TextPrimary,
+                    navigationIconContentColor = TextPrimary
                 )
             )
         },
@@ -146,7 +147,10 @@ fun ProductDetailScreen(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).background(Background)
             
             ) {
-                val allImages = (product.images?.takeIf { it.isNotEmpty() } ?: product.imageUrl?.let { listOf(it) } ?: emptyList()).mapNotNull { resolveImageUrl(it) }
+                val allImages = (
+                    listOfNotNull(product.imageUrl) +
+                        product.images.orEmpty().filter { it.isNotBlank() && it != product.imageUrl }
+                    ).distinct().mapNotNull { resolveImageUrl(it) }
                 if (allImages.isNotEmpty()) {
                     val pagerState = rememberPagerState(pageCount = { allImages.size }, initialPage = 0)
                     Box(modifier = Modifier.fillMaxWidth().height(260.dp).background(Color(0xFFF0F0F0))) {
@@ -311,8 +315,8 @@ fun ProductDetailScreen(
                             if (!product.remark.isNullOrBlank()) {
                                 InfoRow("备注", product.remark)
                             }
-                            InfoRow("创建时间", product.createdAt.take(19))
-                            InfoRow("更新时间", product.updatedAt.take(19))
+                            InfoRow("创建时间", formatDateTime(product.createdAt, withSeconds = true))
+                            InfoRow("更新时间", formatDateTime(product.updatedAt, withSeconds = true))
                         }
                     }
                 }

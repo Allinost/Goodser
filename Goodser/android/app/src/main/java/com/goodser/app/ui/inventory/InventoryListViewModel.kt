@@ -95,6 +95,7 @@ class InventoryListViewModel : ViewModel() {
                         products = if (page == 1) resp.items else _state.value.products + resp.items,
                         hasMore = resp.hasMore,
                         totalCount = resp.total,
+                        error = null,
                         loading = false
                     )
                 },
@@ -116,7 +117,7 @@ class InventoryListViewModel : ViewModel() {
                 sortBy = _state.value.sortBy,
                 sortOrder = _state.value.sortOrder
             )).fold(
-                onSuccess = { list -> _state.value = _state.value.copy(products = list, hasMore = false, loading = false) },
+                onSuccess = { list -> _state.value = _state.value.copy(products = list, hasMore = false, error = null, loading = false) },
                 onFailure = { _state.value = _state.value.copy(loading = false, error = it.message) }
             )
         }

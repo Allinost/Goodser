@@ -20,6 +20,7 @@ import com.goodser.app.data.model.InboundLog
 import com.goodser.app.data.repository.InboundRepository
 import com.goodser.app.ui.SyncEventBus
 import com.goodser.app.ui.components.PullRefreshBox
+import com.goodser.app.ui.components.formatDateTime
 import com.goodser.app.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -56,7 +57,7 @@ fun InboundLogsScreen(
             TopAppBar(
                 title = { Text("入库记录") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Primary, titleContentColor = OnPrimary, navigationIconContentColor = OnPrimary)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Surface, titleContentColor = TextPrimary, navigationIconContentColor = TextPrimary)
             )
         }
     ) { padding ->
@@ -102,13 +103,19 @@ fun InboundLogsScreen(
                                             Text(it, fontSize = 13.sp, color = TextSecondary)
                                         }
                                     }
-                                    val names = log.items?.take(3)?.map { it.productName }?.joinToString(", ") ?: ""
+                                    val names = log.items?.take(3)
+                                        ?.mapNotNull { it.productName?.takeIf { name -> name.isNotBlank() && name != "null" } }
+                                        ?.joinToString(", ")
+                                        .orEmpty()
                                     if (names.isNotBlank()) {
                                         Spacer(Modifier.height(4.dp))
                                         Text(names, fontSize = 13.sp, color = OnBackground, maxLines = 1)
+                                    } else {
+                                        Spacer(Modifier.height(4.dp))
+                                        Text("查看明细", fontSize = 13.sp, color = TextSecondary, maxLines = 1)
                                     }
                                     Spacer(Modifier.height(4.dp))
-                                    Text(log.createdAt.take(16), fontSize = 12.sp, color = TextSecondary)
+                                    Text(formatDateTime(log.createdAt), fontSize = 12.sp, color = TextSecondary)
                                 }
                                 val logItems = log.items
                                 if (logItems != null && logItems.isNotEmpty()) {

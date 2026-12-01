@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun CreateOutboundScreen(
     currentInventoryId: String,
+    currentInventoryName: String = "",
     onBack: () -> Unit,
     isReserve: Boolean = false,
     viewModel: CreateOutboundViewModel = viewModel()
@@ -62,8 +63,9 @@ fun CreateOutboundScreen(
     var inventories by remember { mutableStateOf<List<Inventory>>(emptyList()) }
     var inventoryExpanded by remember { mutableStateOf(false) }
     var selectedInventoryId by remember { mutableStateOf(currentInventoryId) }
-    val inventoryName = remember(inventories, selectedInventoryId) {
-        inventories.find { it.id == selectedInventoryId }?.name ?: "请选择出库目录"
+    val inventoryName = remember(inventories, selectedInventoryId, currentInventoryName) {
+        inventories.find { it.id == selectedInventoryId }?.name
+            ?: if (selectedInventoryId == currentInventoryId && currentInventoryName.isNotBlank()) currentInventoryName else "请选择出库目录"
     }
 
     LaunchedEffect(currentInventoryId) {
@@ -507,7 +509,13 @@ fun CreateOutboundScreen(
 @Composable
 fun CreateReserveScreen(
     currentInventoryId: String,
+    currentInventoryName: String = "",
     onBack: () -> Unit
 ) {
-    CreateOutboundScreen(currentInventoryId = currentInventoryId, onBack = onBack, isReserve = true)
+    CreateOutboundScreen(
+        currentInventoryId = currentInventoryId,
+        currentInventoryName = currentInventoryName,
+        onBack = onBack,
+        isReserve = true
+    )
 }

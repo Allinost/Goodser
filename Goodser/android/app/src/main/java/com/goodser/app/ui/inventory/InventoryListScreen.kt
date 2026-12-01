@@ -16,7 +16,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -49,6 +51,7 @@ fun InventoryListScreen(
     var showRenameDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showInventoryPicker by remember { mutableStateOf(false) }
+    var showInventoryMenu by remember { mutableStateOf(false) }
     var showFilterSheet by remember { mutableStateOf(false) }
     var sortBy by remember { mutableStateOf<String?>(null) }
     var sortOrder by remember { mutableStateOf<String?>(null) }
@@ -108,11 +111,22 @@ fun InventoryListScreen(
                             Text("▼", fontSize = 10.sp, color = TextSecondary)
                         }
                     }
-                    TextButton(onClick = { showRenameDialog = true }, modifier = Modifier.height(32.dp)) {
-                        Text("重命名", fontSize = 12.sp, color = TextSecondary)
-                    }
-                    TextButton(onClick = { showDeleteConfirm = true }, modifier = Modifier.height(32.dp)) {
-                        Text("删除", fontSize = 12.sp, color = Error)
+                    Box {
+                        IconButton(onClick = { showInventoryMenu = true }, modifier = Modifier.height(32.dp)) {
+                            Icon(Icons.Default.MoreVert, "更多操作", tint = TextSecondary, modifier = Modifier.size(20.dp))
+                        }
+                        DropdownMenu(expanded = showInventoryMenu, onDismissRequest = { showInventoryMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("重命名目录") },
+                                leadingIcon = { Icon(Icons.Default.Edit, null, modifier = Modifier.size(18.dp)) },
+                                onClick = { showInventoryMenu = false; showRenameDialog = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("删除目录", color = Error) },
+                                leadingIcon = { Icon(Icons.Default.Delete, null, tint = Error, modifier = Modifier.size(18.dp)) },
+                                onClick = { showInventoryMenu = false; showDeleteConfirm = true }
+                            )
+                        }
                     }
                     Spacer(Modifier.weight(1f))
                     IconButton(onClick = onScan) {
@@ -210,6 +224,11 @@ fun InventoryListScreen(
         ) {
             if (state.loading && state.products.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            } else if (state.error != null && state.products.isEmpty()) {
+                ErrorState(
+                    message = state.error ?: "加载失败",
+                    onRetry = { viewModel.search() }
+                )
             } else if (state.products.isEmpty()) {
                 EmptyState(
                     icon = "📦",

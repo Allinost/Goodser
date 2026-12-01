@@ -33,6 +33,7 @@ import com.goodser.app.data.model.*
 import com.goodser.app.data.repository.*
 import com.goodser.app.ui.components.ConfirmDialog
 import com.goodser.app.ui.components.PullRefreshBox
+import com.goodser.app.ui.components.formatDateTime
 import com.goodser.app.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -82,7 +83,7 @@ fun InboundLogDetailScreen(
             TopAppBar(
                 title = { Text("入库单详情") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Primary, titleContentColor = OnPrimary, navigationIconContentColor = OnPrimary)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Surface, titleContentColor = TextPrimary, navigationIconContentColor = TextPrimary)
             )
         },
         bottomBar = {
@@ -153,7 +154,7 @@ fun InboundLogDetailScreen(
                         Spacer(Modifier.height(10.dp))
                         Text("入库目录: $inventoryName", fontSize = 14.sp, color = TextPrimary)
                         Spacer(Modifier.height(4.dp))
-                        Text("创建时间: ${inboundLog.createdAt.take(19)}", fontSize = 13.sp, color = TextSecondary)
+                        Text("创建时间: ${formatDateTime(inboundLog.createdAt, withSeconds = true)}", fontSize = 13.sp, color = TextSecondary)
                         if (!inboundLog.remark.isNullOrBlank()) {
                             Spacer(Modifier.height(4.dp))
                             Text("备注: ${inboundLog.remark}", fontSize = 13.sp, color = TextSecondary)

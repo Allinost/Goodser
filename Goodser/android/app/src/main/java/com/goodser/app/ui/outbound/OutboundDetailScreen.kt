@@ -28,6 +28,7 @@ import com.goodser.app.data.repository.OrderRepository
 import com.goodser.app.ui.components.ConfirmDialog
 import com.goodser.app.ui.components.OrderStatusTag
 import com.goodser.app.ui.components.PullRefreshBox
+import com.goodser.app.ui.components.formatDateTime
 import com.goodser.app.ui.components.TypeTag
 import com.goodser.app.ui.theme.*
 
@@ -130,7 +131,7 @@ fun OutboundDetailScreen(
                                 }
                             }
                             Spacer(Modifier.height(4.dp))
-                            Text(order.createdAt.take(16), fontSize = 13.sp, color = TextSecondary)
+                            Text(formatDateTime(order.createdAt), fontSize = 13.sp, color = TextSecondary)
                         }
                     }
 
@@ -148,11 +149,11 @@ fun OutboundDetailScreen(
                                 }
                                 if (order.confirmedAt != null) {
                                     HorizontalDivider(color = Divider)
-                                    DetailRow("确认时间", order.confirmedAt.take(19))
+                                    DetailRow("确认时间", formatDateTime(order.confirmedAt.orEmpty(), withSeconds = true))
                                 }
                                 if (order.cancelledAt != null) {
                                     HorizontalDivider(color = Divider)
-                                    DetailRow("取消时间", order.cancelledAt.take(19))
+                                    DetailRow("取消时间", formatDateTime(order.cancelledAt.orEmpty(), withSeconds = true))
                                 }
                             }
                         }

@@ -45,7 +45,7 @@ fun OrderCard(
             OrderStatusTag(order.status, order.type)
         }
         Spacer(Modifier.height(4.dp))
-        Text(order.createdAt.take(16), fontSize = 13.sp, color = TextSecondary)
+        Text(formatDateTime(order.createdAt), fontSize = 13.sp, color = TextSecondary)
         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = Divider)
         order.items?.forEach { item ->
             Row(

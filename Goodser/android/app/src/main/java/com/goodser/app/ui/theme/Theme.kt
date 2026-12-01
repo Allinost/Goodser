@@ -14,7 +14,8 @@ private val LightColorScheme = lightColorScheme(
     onBackground = OnBackground,
     onSurface = OnSurface,
     surfaceVariant = Divider,
-    outline = Divider
+    outline = Outline,
+    outlineVariant = OutlineVariant
 )
 
 @Composable

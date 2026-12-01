@@ -26,6 +26,9 @@ import com.goodser.app.ui.outbound.*
 import com.goodser.app.ui.scan.RecognitionReviewScreen
 import com.goodser.app.ui.scan.ScanScreen
 import com.goodser.app.ui.settings.*
+import com.goodser.app.ui.theme.Primary
+import com.goodser.app.ui.theme.PrimaryLight
+import com.goodser.app.ui.theme.TextSecondary
 import com.goodser.app.util.TokenManager
 import kotlinx.coroutines.launch
 
@@ -71,6 +74,13 @@ fun GoodserNavGraph() {
                             },
                             label = { Text(item.label) },
                             selected = currentRoute == item.screen.route,
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Primary,
+                                selectedTextColor = Primary,
+                                indicatorColor = PrimaryLight,
+                                unselectedIconColor = TextSecondary,
+                                unselectedTextColor = TextSecondary
+                            ),
                             onClick = {
                                 navController.navigate(item.screen.route) {
                                     popUpTo(navController.graph.findStartDestination().id) {
@@ -211,12 +221,14 @@ fun GoodserNavGraph() {
             composable(Screen.CreateOutbound.route) {
                 CreateOutboundScreen(
                     currentInventoryId = appState.currentInventory?.id ?: "",
+                    currentInventoryName = appState.currentInventory?.name ?: "",
                     onBack = { navController.popBackStack() }
                 )
             }
             composable(Screen.CreateReserve.route) {
                 CreateReserveScreen(
                     currentInventoryId = appState.currentInventory?.id ?: "",
+                    currentInventoryName = appState.currentInventory?.name ?: "",
                     onBack = { navController.popBackStack() }
                 )
             }
@@ -256,6 +268,7 @@ fun GoodserNavGraph() {
             composable(Screen.InboundSingle.route) {
                 InboundSingleScreen(
                     currentInventoryId = appState.currentInventory?.id ?: "",
+                    currentInventoryName = appState.currentInventory?.name ?: "",
                     onBack = { navController.popBackStack() }
                 )
             }

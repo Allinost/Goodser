@@ -51,7 +51,7 @@ fun SettingsScreen(
         topBar = {
             TopAppBar(
                 title = { Text("设置") },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Primary, titleContentColor = OnPrimary)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Surface, titleContentColor = TextPrimary)
             )
         }
     ) { padding ->
@@ -65,7 +65,7 @@ fun SettingsScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(username ?: "未登录", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text("点击管理您的账号", fontSize = 12.sp, color = TextSecondary)
+                    Text("当前登录账号", fontSize = 12.sp, color = TextSecondary)
                 }
             }
             SettingsItem("标签管理", onClick = onTags)

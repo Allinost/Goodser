@@ -50,12 +50,12 @@ fun ServerConfigScreen(onBack: () -> Unit) {
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") } },
                 actions = {
                     IconButton(onClick = { showAddDialog = true }) {
-                        Icon(Icons.Default.Add, "添加", tint = OnPrimary)
+                        Icon(Icons.Default.Add, "添加", tint = TextPrimary)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Primary, titleContentColor = OnPrimary,
-                    navigationIconContentColor = OnPrimary, actionIconContentColor = OnPrimary
+                    containerColor = Surface, titleContentColor = TextPrimary,
+                    navigationIconContentColor = TextPrimary, actionIconContentColor = TextPrimary
                 )
             )
         }

@@ -152,8 +152,8 @@ fun ProductEditScreen(
                 title = { Text(if (isEditing) "编辑商品" else "新建商品") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") } },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Primary, titleContentColor = OnPrimary,
-                    navigationIconContentColor = OnPrimary
+                    containerColor = Surface, titleContentColor = TextPrimary,
+                    navigationIconContentColor = TextPrimary
                 )
             )
         }
