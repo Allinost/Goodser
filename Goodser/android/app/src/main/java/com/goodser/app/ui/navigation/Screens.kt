@@ -45,6 +45,11 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
         fun createRoute(jobId: String) = "recognition_review/$jobId"
     }
     object Export : Screen("export_flatlay", "导出平铺图")
+    object Series : Screen("series", "系列视图")
+    object Catalogs : Screen("catalogs", "电子图鉴")
+    object Combos : Screen("combos", "组合包")
+    object Bundles : Screen("bundles", "捆")
+    object Stats : Screen("stats", "统计")
 }
 
 data class BottomNavItem(

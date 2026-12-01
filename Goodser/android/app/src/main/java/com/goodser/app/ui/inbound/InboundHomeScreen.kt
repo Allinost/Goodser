@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.LibraryAdd
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -35,6 +36,7 @@ fun InboundHomeScreen(
     onSingle: () -> Unit,
     onBatch: () -> Unit,
     onSearch: () -> Unit,
+    onRecognize: () -> Unit = {},
     onViewLogs: () -> Unit,
     onLogClick: ((String) -> Unit)? = null
 ) {
@@ -89,6 +91,8 @@ fun InboundHomeScreen(
                             InboundMethodItem(icon = Icons.Default.LibraryAdd, name = "批量新增", desc = "一次添加多个商品", onClick = onBatch)
                             HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp), color = Background)
                             InboundMethodItem(icon = Icons.Default.Search, name = "搜索导入", desc = "搜索已有商品导入新库存", onClick = onSearch)
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp), color = Background)
+                            InboundMethodItem(icon = Icons.Default.PhotoCamera, name = "识图入库", desc = "拍照识别商品，生成入库草稿", onClick = onRecognize)
                         }
                     }
                 }

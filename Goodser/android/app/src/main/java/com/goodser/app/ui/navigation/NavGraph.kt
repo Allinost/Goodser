@@ -26,6 +26,7 @@ import com.goodser.app.ui.outbound.*
 import com.goodser.app.ui.scan.RecognitionReviewScreen
 import com.goodser.app.ui.scan.ScanScreen
 import com.goodser.app.ui.settings.*
+import com.goodser.app.ui.taxonomy.*
 import com.goodser.app.ui.theme.Primary
 import com.goodser.app.ui.theme.PrimaryLight
 import com.goodser.app.ui.theme.TextSecondary
@@ -132,7 +133,11 @@ fun GoodserNavGraph() {
                         navController.navigate(Screen.ProductDetail.createRoute(productId))
                     },
                     onScan = { navController.navigate(Screen.Scan.route) },
-                    onExport = { navController.navigate(Screen.Export.route) }
+                    onExport = { navController.navigate(Screen.Export.route) },
+                    onSeries = { navController.navigate(Screen.Series.route) },
+                    onCatalogs = { navController.navigate(Screen.Catalogs.route) },
+                    onCombos = { navController.navigate(Screen.Combos.route) },
+                    onBundles = { navController.navigate(Screen.Bundles.route) }
                 )
             }
             composable(Screen.Scan.route) {
@@ -163,6 +168,41 @@ fun GoodserNavGraph() {
             }
             composable(Screen.Export.route) {
                 ExportScreen(
+                    inventoryId = appState.currentInventory?.id ?: "",
+                    inventoryName = appState.currentInventory?.name ?: "",
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(Screen.Series.route) {
+                SeriesScreen(
+                    inventoryId = appState.currentInventory?.id ?: "",
+                    inventoryName = appState.currentInventory?.name ?: "",
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(Screen.Catalogs.route) {
+                CatalogScreen(
+                    inventoryId = appState.currentInventory?.id ?: "",
+                    inventoryName = appState.currentInventory?.name ?: "",
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(Screen.Combos.route) {
+                CombosScreen(
+                    inventoryId = appState.currentInventory?.id ?: "",
+                    inventoryName = appState.currentInventory?.name ?: "",
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(Screen.Bundles.route) {
+                BundlesScreen(
+                    inventoryId = appState.currentInventory?.id ?: "",
+                    inventoryName = appState.currentInventory?.name ?: "",
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(Screen.Stats.route) {
+                StatsScreen(
                     inventoryId = appState.currentInventory?.id ?: "",
                     inventoryName = appState.currentInventory?.name ?: "",
                     onBack = { navController.popBackStack() }
@@ -238,6 +278,7 @@ fun GoodserNavGraph() {
                     onSingle = { navController.navigate(Screen.InboundSingle.route) },
                     onBatch = { navController.navigate(Screen.InboundBatch.route) },
                     onSearch = { navController.navigate(Screen.InboundSearch.route) },
+                    onRecognize = { navController.navigate(Screen.Scan.route) },
                     onViewLogs = { navController.navigate(Screen.InboundLogs.route) },
                     onLogClick = { logId -> navController.navigate(Screen.InboundLogDetail.createRoute(logId)) }
                 )
@@ -289,6 +330,7 @@ fun GoodserNavGraph() {
                     onTags = { navController.navigate(Screen.Tags.route) },
                     onStatusCodes = { navController.navigate(Screen.StatusCodes.route) },
                     onServerConfig = { navController.navigate(Screen.ServerConfig.route) },
+                    onStats = { navController.navigate(Screen.Stats.route) },
                     onLogout = {
                         navController.navigate(Screen.Login.route) {
                             popUpTo(0) { inclusive = true }

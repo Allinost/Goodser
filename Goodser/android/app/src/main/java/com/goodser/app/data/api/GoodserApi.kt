@@ -145,6 +145,22 @@ interface GoodserApi {
     @POST("zzz-goodser/syncAll")
     suspend fun syncAll(): ApiResponse<SyncAllResp>
 
+    // Views / taxonomy
+    @GET("zzz-goodser/inventories/{inventoryId}/series")
+    suspend fun listSeries(@Path("inventoryId") inventoryId: String): ApiResponse<ItemsResp<SeriesSummary>>
+
+    @GET("zzz-goodser/inventories/{inventoryId}/combos")
+    suspend fun listCombos(@Path("inventoryId") inventoryId: String): ApiResponse<ItemsResp<Combo>>
+
+    @GET("zzz-goodser/inventories/{inventoryId}/bundles")
+    suspend fun listBundles(@Path("inventoryId") inventoryId: String): ApiResponse<ItemsResp<Bundle>>
+
+    @GET("zzz-goodser/inventories/{inventoryId}/stats")
+    suspend fun getInventoryStats(@Path("inventoryId") inventoryId: String): ApiResponse<StatsOverview>
+
+    @GET("goodser-catalog/catalogs")
+    suspend fun listCatalogs(@Query("inventory_id") inventoryId: String): ApiResponse<ItemsResp<Catalog>>
+
     // Export
     @POST("zzz-goodser/inventories/{inventoryId}/exports/preview")
     suspend fun previewExport(

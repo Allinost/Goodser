@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -22,11 +23,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.goodser.app.ui.components.NetworkImage
+import com.goodser.app.ui.components.CompactDropdown
+import com.goodser.app.ui.components.CompactTextField
 import com.goodser.app.ui.components.resolveImageUrl
 import com.goodser.app.data.model.*
 import com.goodser.app.data.repository.*
@@ -177,24 +181,13 @@ fun InboundSearchScreen(
             ) {
                 Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Surface)) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        Text("入库目录", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TextPrimary)
-                        Spacer(Modifier.height(8.dp))
-                        ExposedDropdownMenuBox(expanded = inventoryExpanded, onExpandedChange = { inventoryExpanded = it }) {
-                            OutlinedTextField(
-                                value = selectedInventoryName,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("入库目录 *") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = inventoryExpanded) },
-                                modifier = Modifier.fillMaxWidth().menuAnchor(),
-                                singleLine = true
-                            )
-                            ExposedDropdownMenu(expanded = inventoryExpanded, onDismissRequest = { inventoryExpanded = false }) {
-                                inventories.forEach { inv ->
-                                    DropdownMenuItem(text = { Text(inv.name, fontSize = 14.sp) }, onClick = { selectedInventoryId = inv.id; inventoryExpanded = false })
-                                }
-                            }
-                        }
+                        CompactDropdown(
+                            "入库目录 *",
+                            selectedInventoryName,
+                            inventories.map { it.id to it.name },
+                            { selectedInventoryId = it },
+                            Modifier.fillMaxWidth()
+                        )
                     }
                 }
 
@@ -308,27 +301,18 @@ fun InboundSearchScreen(
                             if (multiUpdateZone) {
                                 Spacer(Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    ExposedDropdownMenuBox(expanded = multiMainZoneExpanded, onExpandedChange = { multiMainZoneExpanded = it }, modifier = Modifier.weight(1f)) {
-                                        OutlinedTextField(value = multiMainZone, onValueChange = {}, readOnly = true, label = { Text("主分区") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = multiMainZoneExpanded) }, modifier = Modifier.fillMaxWidth().menuAnchor(), singleLine = true)
-                                        ExposedDropdownMenu(expanded = multiMainZoneExpanded, onDismissRequest = { multiMainZoneExpanded = false }) {
-                                            ZONES.forEach { z -> DropdownMenuItem(text = { Text(z) }, onClick = { multiMainZone = z; multiMainZoneExpanded = false }) }
-                                        }
-                                    }
-                                    ExposedDropdownMenuBox(expanded = multiSubZoneExpanded, onExpandedChange = { multiSubZoneExpanded = it }, modifier = Modifier.weight(1f)) {
-                                        OutlinedTextField(value = multiSubZone, onValueChange = {}, readOnly = true, label = { Text("子分区") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = multiSubZoneExpanded) }, modifier = Modifier.fillMaxWidth().menuAnchor(), singleLine = true)
-                                        ExposedDropdownMenu(expanded = multiSubZoneExpanded, onDismissRequest = { multiSubZoneExpanded = false }) {
-                                            ZONES.forEach { z -> DropdownMenuItem(text = { Text(z) }, onClick = { multiSubZone = z; multiSubZoneExpanded = false }) }
-                                        }
-                                    }
+                                    CompactDropdown("主分区", multiMainZone, ZONES.map { it to it }, { multiMainZone = it }, Modifier.weight(1f))
+                                    CompactDropdown("子分区", multiSubZone, ZONES.map { it to it }, { multiSubZone = it }, Modifier.weight(1f))
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
-                            ExposedDropdownMenuBox(expanded = multiStatusExpanded, onExpandedChange = { multiStatusExpanded = it }) {
-                                OutlinedTextField(value = statusCodes.find { it.code == multiStatusCode }?.let { "${it.code} - ${it.label}" } ?: multiStatusCode, onValueChange = {}, readOnly = true, label = { Text("状态编码") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = multiStatusExpanded) }, modifier = Modifier.fillMaxWidth().menuAnchor(), singleLine = true)
-                                ExposedDropdownMenu(expanded = multiStatusExpanded, onDismissRequest = { multiStatusExpanded = false }) {
-                                    statusCodes.forEach { sc -> DropdownMenuItem(text = { Text("${sc.code} - ${sc.label}", fontSize = 14.sp) }, onClick = { multiStatusCode = sc.code; multiStatusExpanded = false }) }
-                                }
-                            }
+                            CompactDropdown(
+                                "状态编码",
+                                statusCodes.find { it.code == multiStatusCode }?.let { "${it.code} - ${it.label}" } ?: multiStatusCode,
+                                statusCodes.map { it.code to "${it.code} - ${it.label}" },
+                                { multiStatusCode = it },
+                                Modifier.fillMaxWidth()
+                            )
                         }
                     }
                 }
@@ -349,16 +333,17 @@ fun InboundSearchScreen(
                                 }
                             }
                             Spacer(Modifier.height(10.dp))
-                            OutlinedTextField(value = singleQty, onValueChange = { singleQty = it.filter { c -> c.isDigit() } }, label = { Text("导入数量 *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            CompactTextField(value = singleQty, onValueChange = { singleQty = it.filter { c -> c.isDigit() } }, label = "导入数量 *", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                             Spacer(Modifier.height(8.dp))
                             Text("沿用分区: 沿用原分区 (${product.mainZone}-${product.subZone})", fontSize = 13.sp, color = TextSecondary)
                             Spacer(Modifier.height(8.dp))
-                            ExposedDropdownMenuBox(expanded = singleStatusExpanded, onExpandedChange = { singleStatusExpanded = it }) {
-                                OutlinedTextField(value = statusCodes.find { it.code == singleStatusCode }?.let { "${it.code} - ${it.label}" } ?: singleStatusCode, onValueChange = {}, readOnly = true, label = { Text("状态编码") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = singleStatusExpanded) }, modifier = Modifier.fillMaxWidth().menuAnchor(), singleLine = true)
-                                ExposedDropdownMenu(expanded = singleStatusExpanded, onDismissRequest = { singleStatusExpanded = false }) {
-                                    statusCodes.forEach { sc -> DropdownMenuItem(text = { Text("${sc.code} - ${sc.label}", fontSize = 14.sp) }, onClick = { singleStatusCode = sc.code; singleStatusExpanded = false }) }
-                                }
-                            }
+                            CompactDropdown(
+                                "状态编码",
+                                statusCodes.find { it.code == singleStatusCode }?.let { "${it.code} - ${it.label}" } ?: singleStatusCode,
+                                statusCodes.map { it.code to "${it.code} - ${it.label}" },
+                                { singleStatusCode = it },
+                                Modifier.fillMaxWidth()
+                            )
                             Spacer(Modifier.height(10.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("商品标签", fontWeight = FontWeight.Medium, fontSize = 13.sp, color = TextPrimary, modifier = Modifier.weight(1f))

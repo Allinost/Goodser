@@ -37,6 +37,7 @@ import coil.compose.AsyncImage
 import com.goodser.app.data.model.*
 import com.goodser.app.data.repository.*
 import com.goodser.app.ui.SyncEventBus
+import com.goodser.app.ui.components.CompactDropdown
 import com.goodser.app.ui.components.CompactTextField
 import com.goodser.app.ui.theme.*
 import kotlinx.coroutines.launch
@@ -135,28 +136,14 @@ fun InboundBatchScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Surface)) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text("入库目录", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TextPrimary)
-                        Spacer(Modifier.height(8.dp))
-                        ExposedDropdownMenuBox(expanded = inventoryExpanded, onExpandedChange = { inventoryExpanded = it }) {
-                            OutlinedTextField(
-                                value = selectedInventoryName,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("入库目录 *") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = inventoryExpanded) },
-                                modifier = Modifier.fillMaxWidth().menuAnchor(),
-                                singleLine = true
-                            )
-                            ExposedDropdownMenu(expanded = inventoryExpanded, onDismissRequest = { inventoryExpanded = false }) {
-                                inventories.forEach { inv ->
-                                    DropdownMenuItem(
-                                        text = { Text(inv.name, fontSize = 14.sp) },
-                                        onClick = { selectedInventoryId = inv.id; inventoryExpanded = false }
-                                    )
-                                }
-                            }
-                        }
+                    Column(modifier = Modifier.padding(10.dp)) {
+                        CompactDropdown(
+                            "入库目录 *",
+                            selectedInventoryName,
+                            inventories.map { it.id to it.name },
+                            { selectedInventoryId = it },
+                            Modifier.fillMaxWidth()
+                        )
                     }
                 }
 
@@ -336,24 +323,15 @@ private fun BatchAddForm(
         Spacer(Modifier.height(10.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            ExposedDropdownMenuBox(expanded = mainZoneExpanded, onExpandedChange = { mainZoneExpanded = it }, modifier = Modifier.weight(1f)) {
-                OutlinedTextField(value = mainZone, onValueChange = {}, readOnly = true, label = { Text("主分区 *") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = mainZoneExpanded) }, modifier = Modifier.fillMaxWidth().menuAnchor(), singleLine = true)
-                ExposedDropdownMenu(expanded = mainZoneExpanded, onDismissRequest = { mainZoneExpanded = false }) {
-                    ZONES.forEach { zone -> DropdownMenuItem(text = { Text(zone) }, onClick = { mainZone = zone; mainZoneExpanded = false }) }
-                }
-            }
-            ExposedDropdownMenuBox(expanded = subZoneExpanded, onExpandedChange = { subZoneExpanded = it }, modifier = Modifier.weight(1f)) {
-                OutlinedTextField(value = subZone, onValueChange = {}, readOnly = true, label = { Text("子分区 *") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = subZoneExpanded) }, modifier = Modifier.fillMaxWidth().menuAnchor(), singleLine = true)
-                ExposedDropdownMenu(expanded = subZoneExpanded, onDismissRequest = { subZoneExpanded = false }) {
-                    ZONES.forEach { zone -> DropdownMenuItem(text = { Text(zone) }, onClick = { subZone = zone; subZoneExpanded = false }) }
-                }
-            }
-            ExposedDropdownMenuBox(expanded = statusCodeExpanded, onExpandedChange = { statusCodeExpanded = it }, modifier = Modifier.weight(1f)) {
-                OutlinedTextField(value = statusCodes.find { it.code == statusCode }?.let { "${it.code}" } ?: statusCode, onValueChange = {}, readOnly = true, label = { Text("状态 *") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = statusCodeExpanded) }, modifier = Modifier.fillMaxWidth().menuAnchor(), singleLine = true)
-                ExposedDropdownMenu(expanded = statusCodeExpanded, onDismissRequest = { statusCodeExpanded = false }) {
-                    statusCodes.forEach { sc -> DropdownMenuItem(text = { Text("${sc.code} - ${sc.label}", fontSize = 14.sp) }, onClick = { statusCode = sc.code; statusCodeExpanded = false }) }
-                }
-            }
+            CompactDropdown("主分区 *", mainZone, ZONES.map { it to it }, { mainZone = it }, Modifier.weight(1f))
+            CompactDropdown("子分区 *", subZone, ZONES.map { it to it }, { subZone = it }, Modifier.weight(1f))
+            CompactDropdown(
+                "状态 *",
+                statusCodes.find { it.code == statusCode }?.code ?: statusCode,
+                statusCodes.map { it.code to "${it.code} - ${it.label}" },
+                { statusCode = it },
+                Modifier.weight(1f)
+            )
         }
 
         Spacer(Modifier.height(10.dp))

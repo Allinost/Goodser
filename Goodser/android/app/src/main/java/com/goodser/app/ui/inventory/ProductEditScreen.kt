@@ -36,6 +36,7 @@ import coil.compose.AsyncImage
 import com.goodser.app.data.model.*
 import com.goodser.app.data.repository.*
 import com.goodser.app.ui.SyncEventBus
+import com.goodser.app.ui.components.CompactDropdown
 import com.goodser.app.ui.components.CompactTextField
 import com.goodser.app.ui.theme.*
 import kotlinx.coroutines.launch
@@ -304,74 +305,31 @@ fun ProductEditScreen(
                         Text("分区与编码", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = OnBackground)
                         Spacer(Modifier.height(10.dp))
 
-                        ExposedDropdownMenuBox(
-                            expanded = mainZoneExpanded,
-                            onExpandedChange = { mainZoneExpanded = it }
-                        ) {
-                            OutlinedTextField(
-                                value = mainZone,
-                                onValueChange = { mainZone = it; mainZoneExpanded = false },
-                                label = { Text("主分区") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth().menuAnchor(),
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = mainZoneExpanded) }
-                            )
-                            ExposedDropdownMenu(expanded = mainZoneExpanded, onDismissRequest = { mainZoneExpanded = false }) {
-                                (availableZones + listOf("A", "B", "C", "D", "E")).distinct().forEach { zone ->
-                                    DropdownMenuItem(
-                                        text = { Text(zone) },
-                                        onClick = { mainZone = zone; mainZoneExpanded = false }
-                                    )
-                                }
-                            }
-                        }
+                        CompactDropdown(
+                            "主分区",
+                            mainZone,
+                            (availableZones + listOf("A", "B", "C", "D", "E")).distinct().map { it to it },
+                            { mainZone = it },
+                            Modifier.fillMaxWidth()
+                        )
                         Spacer(Modifier.height(8.dp))
 
-                        ExposedDropdownMenuBox(
-                            expanded = subZoneExpanded,
-                            onExpandedChange = { subZoneExpanded = it }
-                        ) {
-                            OutlinedTextField(
-                                value = subZone,
-                                onValueChange = { subZone = it; subZoneExpanded = false },
-                                label = { Text("子分区") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth().menuAnchor(),
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = subZoneExpanded) }
-                            )
-                            ExposedDropdownMenu(expanded = subZoneExpanded, onDismissRequest = { subZoneExpanded = false }) {
-                                (availableSubZones + listOf("1", "2", "3", "4", "5", "6", "7", "8", "9")).distinct().forEach { zone ->
-                                    DropdownMenuItem(
-                                        text = { Text(zone) },
-                                        onClick = { subZone = zone; subZoneExpanded = false }
-                                    )
-                                }
-                            }
-                        }
+                        CompactDropdown(
+                            "子分区",
+                            subZone,
+                            (availableSubZones + listOf("1", "2", "3", "4", "5", "6", "7", "8", "9")).distinct().map { it to it },
+                            { subZone = it },
+                            Modifier.fillMaxWidth()
+                        )
                         Spacer(Modifier.height(8.dp))
 
-                        ExposedDropdownMenuBox(
-                            expanded = statusExpanded,
-                            onExpandedChange = { statusExpanded = it }
-                        ) {
-                            OutlinedTextField(
-                                value = statusCodes.find { it.code == statusCode }?.let { "${it.code} - ${it.label}" } ?: statusCode,
-                                onValueChange = {},
-                                label = { Text("状态编码") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth().menuAnchor(),
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = statusExpanded) },
-                                enabled = false
-                            )
-                            ExposedDropdownMenu(expanded = statusExpanded, onDismissRequest = { statusExpanded = false }) {
-                                statusCodes.forEach { sc ->
-                                    DropdownMenuItem(
-                                        text = { Text("${sc.code} - ${sc.label}") },
-                                        onClick = { statusCode = sc.code; statusExpanded = false }
-                                    )
-                                }
-                            }
-                        }
+                        CompactDropdown(
+                            "状态编码",
+                            statusCodes.find { it.code == statusCode }?.let { "${it.code} - ${it.label}" } ?: statusCode,
+                            statusCodes.map { it.code to "${it.code} - ${it.label}" },
+                            { statusCode = it },
+                            Modifier.fillMaxWidth()
+                        )
 
                         if (codePreview.isNotBlank()) {
                             Spacer(Modifier.height(10.dp))

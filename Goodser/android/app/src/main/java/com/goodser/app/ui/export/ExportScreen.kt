@@ -1,10 +1,13 @@
 package com.goodser.app.ui.export
 
+import android.app.DownloadManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -193,6 +196,7 @@ fun ExportScreen(
             url = resultUrl,
             onCopy = { copyToClipboard(context, resultUrl) },
             onOpen = { openUrl(context, resultUrl) },
+            onSave = { downloadToPhone(context, resultUrl) },
             onDismiss = { viewModel.clearResult() }
         )
     }
@@ -333,6 +337,7 @@ private fun ExportResultDialog(
     url: String,
     onCopy: () -> Unit,
     onOpen: () -> Unit,
+    onSave: () -> Unit,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
@@ -345,9 +350,10 @@ private fun ExportResultDialog(
                 Text(url, fontSize = 11.sp, color = TextSecondary, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
         },
-        confirmButton = { TextButton(onClick = onOpen) { Text("打开图片") } },
+        confirmButton = { TextButton(onClick = onSave) { Text("保存到手机") } },
         dismissButton = {
             Row {
+                TextButton(onClick = onOpen) { Text("打开") }
                 TextButton(onClick = onCopy) { Text("复制链接") }
                 TextButton(onClick = onDismiss) { Text("关闭") }
             }
@@ -367,5 +373,23 @@ private fun copyToClipboard(context: Context, text: String) {
 private fun openUrl(context: Context, url: String) {
     runCatching {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }
+}
+
+private fun downloadToPhone(context: Context, url: String) {
+    try {
+        val name = "goodser-flatlay-${System.currentTimeMillis()}.png"
+        val request = DownloadManager.Request(Uri.parse(url))
+            .setTitle("Goodser 平铺图")
+            .setDescription("正在保存到手机下载目录")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+            .setAllowedOverMetered(true)
+            .setAllowedOverRoaming(true)
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        manager.enqueue(request)
+        Toast.makeText(context, "已开始保存到下载目录", Toast.LENGTH_LONG).show()
+    } catch (e: Exception) {
+        Toast.makeText(context, "保存失败：${e.message}", Toast.LENGTH_LONG).show()
     }
 }

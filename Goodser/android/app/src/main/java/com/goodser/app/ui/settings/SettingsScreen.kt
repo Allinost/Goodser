@@ -36,6 +36,7 @@ fun SettingsScreen(
     onTags: () -> Unit,
     onStatusCodes: () -> Unit,
     onServerConfig: () -> Unit,
+    onStats: () -> Unit = {},
     onLogout: () -> Unit
 ) {
     val context = LocalContext.current
@@ -75,6 +76,7 @@ fun SettingsScreen(
             SettingsItem("标签管理", onClick = onTags)
             SettingsItem("状态编码管理", onClick = onStatusCodes)
             SettingsItem("服务器配置", onClick = onServerConfig)
+            SettingsItem("统计", subtitle = "库存、订单与系列分布", onClick = onStats)
             SettingsItem("外观模式", subtitle = themeMode.label, onClick = { showThemeDialog = true })
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
 
@@ -229,7 +231,7 @@ fun SettingsItem(title: String, subtitle: String? = null, onClick: (() -> Unit)?
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = onClick != null) { onClick?.invoke() }
-            .padding(horizontal = 16.dp, vertical = 16.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {

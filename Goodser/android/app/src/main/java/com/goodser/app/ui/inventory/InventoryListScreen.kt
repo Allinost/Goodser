@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
@@ -43,6 +44,10 @@ fun InventoryListScreen(
     onProductClick: (String) -> Unit,
     onScan: () -> Unit = {},
     onExport: () -> Unit = {},
+    onSeries: () -> Unit = {},
+    onCatalogs: () -> Unit = {},
+    onCombos: () -> Unit = {},
+    onBundles: () -> Unit = {},
     viewModel: InventoryListViewModel = viewModel()
 ) {
     val appState by appViewModel.state.collectAsState()
@@ -52,6 +57,7 @@ fun InventoryListScreen(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showInventoryPicker by remember { mutableStateOf(false) }
     var showInventoryMenu by remember { mutableStateOf(false) }
+    var showViewMenu by remember { mutableStateOf(false) }
     var showFilterSheet by remember { mutableStateOf(false) }
     var sortBy by remember { mutableStateOf<String?>(null) }
     var sortOrder by remember { mutableStateOf<String?>(null) }
@@ -89,7 +95,7 @@ fun InventoryListScreen(
         Surface(shadowElevation = 2.dp) {
             Column {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
@@ -132,6 +138,18 @@ fun InventoryListScreen(
                     IconButton(onClick = onScan) {
                         Icon(Icons.Default.CameraAlt, "拍照识别", tint = Primary, modifier = Modifier.size(22.dp))
                     }
+                    Box {
+                        IconButton(onClick = { showViewMenu = true }) {
+                            Icon(Icons.Default.GridView, "选择视图", tint = TextSecondary, modifier = Modifier.size(20.dp))
+                        }
+                        DropdownMenu(expanded = showViewMenu, onDismissRequest = { showViewMenu = false }) {
+                            DropdownMenuItem(text = { Text("商品列表") }, onClick = { showViewMenu = false })
+                            DropdownMenuItem(text = { Text("系列视图") }, onClick = { showViewMenu = false; onSeries() })
+                            DropdownMenuItem(text = { Text("电子图鉴") }, onClick = { showViewMenu = false; onCatalogs() })
+                            DropdownMenuItem(text = { Text("组合包") }, onClick = { showViewMenu = false; onCombos() })
+                            DropdownMenuItem(text = { Text("捆") }, onClick = { showViewMenu = false; onBundles() })
+                        }
+                    }
                     IconButton(onClick = onExport) {
                         Icon(Icons.Default.Download, "导出平铺图", tint = TextSecondary, modifier = Modifier.size(20.dp))
                     }
@@ -145,7 +163,7 @@ fun InventoryListScreen(
             }
         }
 
-        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp)) {
             Spacer(Modifier.height(8.dp))
             SearchBar(
                 query = state.query,
@@ -238,8 +256,8 @@ fun InventoryListScreen(
             } else {
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                     contentPadding = PaddingValues(vertical = 8.dp)
                 ) {
                     items(state.products, key = { it.id }) { product ->

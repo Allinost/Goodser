@@ -42,14 +42,14 @@ fun SearchBar(
         modifier = modifier
             .fillMaxWidth()
             .background(Surface)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(42.dp)
-                .background(SurfaceVariant, RoundedCornerShape(21.dp))
+                .height(40.dp)
+                .background(SurfaceVariant, RoundedCornerShape(20.dp))
                 .padding(start = 14.dp, end = 12.dp),
             contentAlignment = Alignment.CenterStart
         ) {
@@ -90,8 +90,8 @@ fun SearchBar(
         Spacer(Modifier.width(12.dp))
         Box(
             modifier = Modifier
-                .height(42.dp)
-                .background(Primary, RoundedCornerShape(21.dp))
+                .height(40.dp)
+                .background(Primary, RoundedCornerShape(20.dp))
                 .clickable(onClick = submit)
                 .padding(horizontal = 20.dp),
             contentAlignment = Alignment.Center

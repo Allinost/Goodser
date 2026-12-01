@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -32,10 +34,15 @@ import com.goodser.app.ui.components.resolveImageUrl
 import com.goodser.app.data.model.*
 import com.goodser.app.data.repository.InventoryRepository
 import com.goodser.app.data.repository.ProductRepository
+import com.goodser.app.data.repository.RecognitionRepository
 import com.goodser.app.ui.components.SearchBar
+import com.goodser.app.ui.components.CompactTextField
+import com.goodser.app.ui.components.rememberImageCaptureHandler
 import com.goodser.app.ui.SyncEventBus
 import com.goodser.app.ui.theme.*
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,8 +59,12 @@ fun CreateOutboundScreen(
     val title = if (isReserve) "新建预留单" else "新建出库单"
 
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val productRepo = remember { ProductRepository() }
     val inventoryRepo = remember { InventoryRepository() }
+    val recognitionRepo = remember { RecognitionRepository() }
+    var recognizing by remember { mutableStateOf(false) }
+    var recognizeError by remember { mutableStateOf<String?>(null) }
 
     var keyword by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<Product>>(emptyList()) }
@@ -75,6 +86,50 @@ fun CreateOutboundScreen(
     }
 
     LaunchedEffect(state.created) { if (state.created) { SyncEventBus.notifyRefresh(); onBack() } }
+
+    val imageCapture = rememberImageCaptureHandler { uri ->
+        if (selectedInventoryId.isBlank()) {
+            recognizeError = "请先选择出库目录"
+            return@rememberImageCaptureHandler
+        }
+        scope.launch {
+            recognizing = true
+            recognizeError = null
+            try {
+                val file = uriToFile(context, uri)
+                var job = recognitionRepo.create(selectedInventoryId, file, "single").getOrThrow()
+                var tries = 0
+                while (job.isRunning && tries < 30) {
+                    delay(1000)
+                    job = recognitionRepo.get(job.jobId).getOrThrow()
+                    tries++
+                }
+                if (job.status == "failed") throw Exception(job.error ?: "识别失败")
+                val group = job.groups?.firstOrNull { !it.productId.isNullOrBlank() }
+                val item = job.items?.firstOrNull { !it.productId.isNullOrBlank() }
+                val productId = group?.productId ?: item?.productId
+                    ?: job.items?.firstOrNull()?.alternatives?.firstOrNull { !it.productId.isNullOrBlank() }?.productId
+                if (productId.isNullOrBlank()) throw Exception("未匹配到库内商品，可换个角度再拍")
+                val candidate = job.items?.firstOrNull()?.alternatives?.firstOrNull { it.productId == productId }
+                val name = group?.name ?: candidate?.name ?: "识别商品"
+                val code = group?.code ?: candidate?.code ?: ""
+                val image = group?.imageUrl ?: candidate?.imageUrl
+                viewModel.addProduct(
+                    OrderItem(
+                        productId = productId,
+                        productName = name,
+                        productCode = code,
+                        quantity = 1,
+                        imageUrl = image
+                    )
+                )
+            } catch (e: Exception) {
+                recognizeError = e.message ?: "识别失败"
+            } finally {
+                recognizing = false
+            }
+        }
+    }
 
     fun doSearch() {
         if (selectedInventoryId.isBlank()) return
@@ -175,40 +230,20 @@ fun CreateOutboundScreen(
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(containerColor = Surface)
                 ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        TextField(
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CompactTextField(
                             value = state.orderInfo,
                             onValueChange = { viewModel.setOrderInfo(it) },
-                            placeholder = { Text("订单信息（可选）", fontSize = 14.sp, color = TextSecondary) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent,
-                                focusedIndicatorColor = accentColor,
-                                unfocusedIndicatorColor = Divider,
-                                cursorColor = accentColor,
-                                focusedTextColor = OnBackground,
-                                unfocusedTextColor = OnBackground
-                            ),
-                            textStyle = TextStyle(fontSize = 14.sp)
+                            label = "订单信息（可选）",
+                            modifier = Modifier.fillMaxWidth()
                         )
-                        TextField(
+                        CompactTextField(
                             value = state.remark,
                             onValueChange = { viewModel.setRemark(it) },
-                            placeholder = { Text("订单备注（可选）", fontSize = 14.sp, color = TextSecondary) },
+                            label = "订单备注（可选）",
+                            singleLine = false,
                             minLines = 3,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent,
-                                focusedIndicatorColor = accentColor,
-                                unfocusedIndicatorColor = Divider,
-                                cursorColor = accentColor,
-                                focusedTextColor = OnBackground,
-                                unfocusedTextColor = OnBackground
-                            ),
-                            textStyle = TextStyle(fontSize = 14.sp)
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
@@ -250,6 +285,39 @@ fun CreateOutboundScreen(
                             placeholder = "搜索商品名称或编码"
                         )
 
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedButton(
+                                onClick = { imageCapture.takePhoto() },
+                                enabled = !recognizing && selectedInventoryId.isNotBlank(),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                if (recognizing) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = accentColor
+                                    )
+                                } else {
+                                    Icon(
+                                        Icons.Default.PhotoCamera,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = accentColor
+                                    )
+                                }
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (recognizing) "识别中…" else "拍照识别添加", fontSize = 13.sp, color = accentColor)
+                            }
+                            recognizeError?.let {
+                                Spacer(Modifier.width(8.dp))
+                                Text(it, fontSize = 12.sp, color = Error, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
                         if (hasSearched) {
                             if (searchResults.isEmpty() && keyword.isNotBlank()) {
                                 Box(
@@ -519,4 +587,12 @@ fun CreateReserveScreen(
         onBack = onBack,
         isReserve = true
     )
+}
+
+private fun uriToFile(context: android.content.Context, uri: android.net.Uri): File {
+    val file = File.createTempFile("goodser_recognition_", ".jpg", context.cacheDir)
+    context.contentResolver.openInputStream(uri)?.use { input ->
+        file.outputStream().use { output -> input.copyTo(output) }
+    } ?: throw Exception("无法读取图片")
+    return file
 }

@@ -74,7 +74,7 @@ fun CompactTextField(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = if (singleLine) 42.dp else 68.dp)
+                        .heightIn(min = if (singleLine) 40.dp else 64.dp)
                         .border(1.dp, if (focused) Primary else Outline, shape)
                         .background(if (enabled) Surface else SurfaceVariant, shape)
                         .padding(
