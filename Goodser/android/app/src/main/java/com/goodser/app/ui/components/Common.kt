@@ -40,7 +40,7 @@ fun NetworkImage(
             contentDescription = contentDescription,
             modifier = modifier
                 .clip(RoundedCornerShape(8.dp))
-                .background(Color(0xFFF0F0F0)),
+                .background(SurfaceVariant),
             contentScale = contentScale,
             loading = {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -66,7 +66,7 @@ fun NetworkImage(
         Box(
             modifier = modifier
                 .clip(RoundedCornerShape(8.dp))
-                .background(Color(0xFFF0F0F0)),
+                .background(SurfaceVariant),
             contentAlignment = Alignment.Center
         ) {
             Icon(

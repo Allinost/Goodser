@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -27,12 +28,15 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.goodser.app.data.model.*
 import com.goodser.app.data.repository.*
+import com.goodser.app.ui.SyncEventBus
+import com.goodser.app.ui.components.CompactTextField
 import com.goodser.app.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -228,64 +232,62 @@ fun ProductEditScreen(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        OutlinedTextField(
+                        CompactTextField(
                             value = name,
                             onValueChange = { name = it },
-                            label = { Text("商品名称 *") },
-                            singleLine = true,
+                            label = "商品名称 *",
                             modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
+                            CompactTextField(
                                 value = originalPrice,
                                 onValueChange = { originalPrice = it },
-                                label = { Text("原价") },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f),
-                                prefix = { Text("¥") }
+                                label = "原价",
+                                prefix = "¥",
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.weight(1f)
                             )
-                            OutlinedTextField(
+                            CompactTextField(
                                 value = marketPrice,
                                 onValueChange = { marketPrice = it },
-                                label = { Text("市场价") },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f),
-                                prefix = { Text("¥") }
+                                label = "市场价",
+                                prefix = "¥",
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.weight(1f)
                             )
                         }
                         Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(
+                        CompactTextField(
                             value = expectedPrice,
                             onValueChange = { expectedPrice = it },
-                            label = { Text("预期出售价") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            prefix = { Text("¥") }
+                            label = "预期出售价",
+                            prefix = "¥",
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(
+                        CompactTextField(
                             value = quantity,
                             onValueChange = { quantity = it.filter { c -> c.isDigit() } },
-                            label = { Text("库存数量 *") },
-                            singleLine = true,
+                            label = "库存数量 *",
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(
+                        CompactTextField(
                             value = storageLocation,
                             onValueChange = { storageLocation = it },
-                            label = { Text("仓储位置") },
-                            singleLine = true,
+                            label = "仓储位置",
                             modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(
+                        CompactTextField(
                             value = remark,
                             onValueChange = { remark = it },
-                            label = { Text("备注信息") },
+                            label = "备注信息",
+                            singleLine = false,
                             minLines = 2,
-                            maxLines = 4,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -416,7 +418,7 @@ Spacer(Modifier.height(10.dp))
                                     val tagColor = parseTagColor(tag.color)
                                     Surface(
                                         shape = RoundedCornerShape(16.dp),
-                                        color = if (isSelected) tagColor.copy(alpha = 0.1f) else Color(0xFFF5F5F5),
+                                        color = if (isSelected) tagColor.copy(alpha = 0.1f) else SurfaceVariant,
                                         onClick = {
                                             selectedTagIds = if (isSelected) selectedTagIds - tag.id
                                             else selectedTagIds + tag.id
@@ -483,7 +485,7 @@ Spacer(Modifier.height(10.dp))
                                         tags = tags
                                     )
                                 ).fold(
-                                    onSuccess = { saving = false; onBack() },
+                                    onSuccess = { saving = false; SyncEventBus.notifyRefresh(); onBack() },
                                     onFailure = { e -> error = e.message; saving = false }
                                 )
                             } else {
@@ -509,7 +511,7 @@ Spacer(Modifier.height(10.dp))
                                                 tags = tags
                                             )
                                         ).fold(
-                                            onSuccess = { saving = false; onBack() },
+                                            onSuccess = { saving = false; SyncEventBus.notifyRefresh(); onBack() },
                                             onFailure = { e -> error = e.message; saving = false }
                                         )
                                     },
@@ -614,7 +616,7 @@ private fun parseTagColor(hex: String): Color {
         val argb = if (clean.length == 6) "FF$clean" else clean
         Color(argb.toLong(16))
     } catch (_: Exception) {
-        TagBlueText
+        Primary
     }
 }
 

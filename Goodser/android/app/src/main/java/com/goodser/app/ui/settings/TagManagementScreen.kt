@@ -127,6 +127,6 @@ private fun safeParseColor(hex: String): androidx.compose.ui.graphics.Color {
         val colorInt = android.graphics.Color.parseColor(hex)
         androidx.compose.ui.graphics.Color(colorInt)
     } catch (_: Exception) {
-        com.goodser.app.ui.theme.TagBlueText
+        com.goodser.app.ui.theme.Primary
     }
 }

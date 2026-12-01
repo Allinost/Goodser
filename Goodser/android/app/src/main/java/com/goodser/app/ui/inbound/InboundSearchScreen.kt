@@ -30,6 +30,7 @@ import com.goodser.app.ui.components.NetworkImage
 import com.goodser.app.ui.components.resolveImageUrl
 import com.goodser.app.data.model.*
 import com.goodser.app.data.repository.*
+import com.goodser.app.ui.SyncEventBus
 import com.goodser.app.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -46,7 +47,7 @@ private fun parseTagColor(hex: String): Color {
         val argb = if (clean.length == 6) "FF$clean" else clean
         Color(argb.toLong(16))
     } catch (_: Exception) {
-        TagBlueText
+        Primary
     }
 }
 
@@ -99,7 +100,7 @@ fun InboundSearchScreen(
         tagRepo.loadTags().fold(onSuccess = { availableTags = it }, onFailure = {})
         statusCodeRepo.loadStatusCodes().fold(onSuccess = { statusCodes = it }, onFailure = {})
     }
-    LaunchedEffect(success) { if (success) onBack() }
+    LaunchedEffect(success) { if (success) { SyncEventBus.notifyRefresh(); onBack() } }
 
     val selectedInventoryName = inventories.find { it.id == selectedInventoryId }?.name ?: "未选择"
 
@@ -183,7 +184,7 @@ fun InboundSearchScreen(
                                 value = selectedInventoryName,
                                 onValueChange = {},
                                 readOnly = true,
-                                label = { Text("请选择入库目录 *") },
+                                label = { Text("入库目录 *") },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = inventoryExpanded) },
                                 modifier = Modifier.fillMaxWidth().menuAnchor(),
                                 singleLine = true

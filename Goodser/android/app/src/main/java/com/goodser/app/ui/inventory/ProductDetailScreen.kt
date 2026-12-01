@@ -87,7 +87,7 @@ fun ProductDetailScreen(
             onFailure = {}
         )
     }
-    LaunchedEffect(state.deleted) { if (state.deleted) onBack() }
+    LaunchedEffect(state.deleted) { if (state.deleted) { SyncEventBus.notifyRefresh(); onBack() } }
 
     Scaffold(
         topBar = {
@@ -153,7 +153,7 @@ fun ProductDetailScreen(
                     ).distinct().mapNotNull { resolveImageUrl(it) }
                 if (allImages.isNotEmpty()) {
                     val pagerState = rememberPagerState(pageCount = { allImages.size }, initialPage = 0)
-                    Box(modifier = Modifier.fillMaxWidth().height(260.dp).background(Color(0xFFF0F0F0))) {
+                    Box(modifier = Modifier.fillMaxWidth().height(260.dp).background(SurfaceVariant)) {
                         HorizontalPager(
                             state = pagerState,
                             modifier = Modifier.fillMaxSize()
@@ -186,7 +186,7 @@ fun ProductDetailScreen(
                     }
                 } else {
                     Box(
-                        modifier = Modifier.fillMaxWidth().height(200.dp).background(Color(0xFFF0F0F0)),
+                        modifier = Modifier.fillMaxWidth().height(200.dp).background(SurfaceVariant),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Outlined.Image, null, tint = Color(0xFFCCCCCC), modifier = Modifier.size(48.dp))
@@ -265,6 +265,7 @@ fun ProductDetailScreen(
                                                         productRepo.update(UpdateProductReq(id = product.id, tags = newIds)).fold(
                                                             onSuccess = { updated ->
                                                                 viewModel.setProduct(updated)
+                                                                SyncEventBus.notifyRefresh()
                                                                 tagRepo.loadTags().fold(
                                                                     onSuccess = { allTags = it },
                                                                     onFailure = {}
@@ -387,6 +388,7 @@ fun ProductDetailScreen(
                         productRepo.update(UpdateProductReq(id = productId, tags = tagPickerSelection.toList())).fold(
                             onSuccess = { updated ->
                                 viewModel.setProduct(updated)
+                                SyncEventBus.notifyRefresh()
                                 tagRepo.loadTags().fold(onSuccess = { allTags = it }, onFailure = {})
                             },
                             onFailure = {}
@@ -511,7 +513,7 @@ private fun parseTagColor(hex: String): Color {
         val argb = if (clean.length == 6) "FF$clean" else clean
         Color(argb.toLong(16))
     } catch (_: Exception) {
-        TagBlueText
+        Primary
     }
 }
 

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -27,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,6 +38,8 @@ import com.goodser.app.data.repository.InboundRepository
 import com.goodser.app.data.repository.ProductRepository
 import com.goodser.app.data.repository.StatusCodeRepository
 import com.goodser.app.data.repository.TagRepository
+import com.goodser.app.ui.SyncEventBus
+import com.goodser.app.ui.components.CompactTextField
 import com.goodser.app.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -82,7 +86,7 @@ fun InboundSingleScreen(
         tagRepo.loadTags().fold(onSuccess = { availableTags = it }, onFailure = {})
         statusCodeRepo.loadStatusCodes().fold(onSuccess = { statusCodes = it }, onFailure = {})
     }
-    LaunchedEffect(success) { if (success) onBack() }
+    LaunchedEffect(success) { if (success) { SyncEventBus.notifyRefresh(); onBack() } }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         uri?.let {
@@ -140,20 +144,20 @@ fun InboundSingleScreen(
 
                 Card(shape = RoundedCornerShape(12.dp)) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("商品名称 *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        CompactTextField(value = name, onValueChange = { name = it }, label = "商品名称 *", modifier = Modifier.fillMaxWidth())
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(value = originalPrice, onValueChange = { originalPrice = it }, label = { Text("原价") }, singleLine = true, modifier = Modifier.weight(1f))
-                            OutlinedTextField(value = marketPrice, onValueChange = { marketPrice = it }, label = { Text("市场价") }, singleLine = true, modifier = Modifier.weight(1f))
+                            CompactTextField(value = originalPrice, onValueChange = { originalPrice = it }, label = "原价", prefix = "¥", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+                            CompactTextField(value = marketPrice, onValueChange = { marketPrice = it }, label = "市场价", prefix = "¥", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
                         }
                         Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(value = expectedPrice, onValueChange = { expectedPrice = it }, label = { Text("预期出售价") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        CompactTextField(value = expectedPrice, onValueChange = { expectedPrice = it }, label = "预期出售价", prefix = "¥", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
                         Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(value = quantity, onValueChange = { quantity = it.filter { c -> c.isDigit() } }, label = { Text("库存数量 *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        CompactTextField(value = quantity, onValueChange = { quantity = it.filter { c -> c.isDigit() } }, label = "库存数量 *", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                         Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(value = storageLocation, onValueChange = { storageLocation = it }, label = { Text("仓储位置") }, placeholder = { Text("如: A区-1架-2层") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        CompactTextField(value = storageLocation, onValueChange = { storageLocation = it }, label = "仓储位置", placeholder = "如: A区-1架-2层", modifier = Modifier.fillMaxWidth())
                         Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(value = remark, onValueChange = { remark = it }, label = { Text("备注信息") }, modifier = Modifier.fillMaxWidth().height(80.dp))
+                        CompactTextField(value = remark, onValueChange = { remark = it }, label = "备注信息", singleLine = false, minLines = 2, modifier = Modifier.fillMaxWidth())
                     }
                 }
                 Spacer(Modifier.height(10.dp))

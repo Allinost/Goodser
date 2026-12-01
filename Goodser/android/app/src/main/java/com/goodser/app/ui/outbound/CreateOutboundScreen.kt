@@ -33,6 +33,7 @@ import com.goodser.app.data.model.*
 import com.goodser.app.data.repository.InventoryRepository
 import com.goodser.app.data.repository.ProductRepository
 import com.goodser.app.ui.components.SearchBar
+import com.goodser.app.ui.SyncEventBus
 import com.goodser.app.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -73,7 +74,7 @@ fun CreateOutboundScreen(
         inventoryRepo.loadInventories().onSuccess { inventories = it }
     }
 
-    LaunchedEffect(state.created) { if (state.created) onBack() }
+    LaunchedEffect(state.created) { if (state.created) { SyncEventBus.notifyRefresh(); onBack() } }
 
     fun doSearch() {
         if (selectedInventoryId.isBlank()) return
@@ -294,7 +295,7 @@ fun CreateOutboundScreen(
                                             modifier = Modifier
                                                 .size(44.dp)
                                                 .clip(RoundedCornerShape(6.dp))
-                                                .background(Color(0xFFF0F0F0)),
+                                                .background(SurfaceVariant),
                                             contentScale = ContentScale.Crop
                                         )
                                         Spacer(Modifier.width(10.dp))
@@ -394,7 +395,7 @@ fun CreateOutboundScreen(
                                             modifier = Modifier
                                                 .size(44.dp)
                                                 .clip(RoundedCornerShape(6.dp))
-                                                .background(Color(0xFFF0F0F0)),
+                                                .background(SurfaceVariant),
                                             contentScale = ContentScale.Crop
                                         )
                                         Spacer(Modifier.width(10.dp))

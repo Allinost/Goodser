@@ -49,7 +49,7 @@ fun SearchBar(
             modifier = Modifier
                 .weight(1f)
                 .height(42.dp)
-                .background(Color(0xFFF5F5F5), RoundedCornerShape(21.dp))
+                .background(SurfaceVariant, RoundedCornerShape(21.dp))
                 .padding(start = 14.dp, end = 12.dp),
             contentAlignment = Alignment.CenterStart
         ) {

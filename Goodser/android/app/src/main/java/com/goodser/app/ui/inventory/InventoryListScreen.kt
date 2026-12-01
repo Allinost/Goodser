@@ -94,7 +94,7 @@ fun InventoryListScreen(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(4.dp),
-                        color = Color(0xFFF5F5F5),
+                        color = SurfaceVariant,
                         onClick = { showInventoryPicker = true }
                     ) {
                         Row(
@@ -433,7 +433,7 @@ fun FilterSheet(
 fun FilterTagChip(text: String, active: Boolean, onClick: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = if (active) TagBlueBg else Color(0xFFF5F5F5),
+        color = if (active) TagBlueBg else SurfaceVariant,
         onClick = onClick
     ) {
         Text(

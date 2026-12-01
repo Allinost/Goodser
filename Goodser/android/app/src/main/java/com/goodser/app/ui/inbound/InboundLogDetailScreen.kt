@@ -34,6 +34,7 @@ import com.goodser.app.data.repository.*
 import com.goodser.app.ui.components.ConfirmDialog
 import com.goodser.app.ui.components.PullRefreshBox
 import com.goodser.app.ui.components.formatDateTime
+import com.goodser.app.ui.SyncEventBus
 import com.goodser.app.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -207,7 +208,7 @@ fun InboundLogDetailScreen(
                 showDeleteConfirm = false
                 scope.launch {
                     repo.deleteLog(deleteLog.id).fold(
-                        onSuccess = { deleted = true },
+                        onSuccess = { deleted = true; SyncEventBus.notifyRefresh() },
                         onFailure = { error = it.message }
                     )
                 }
@@ -432,7 +433,7 @@ private fun EditLogSheet(
                                 remark = editRemark.ifBlank { null },
                                 items = editItems.ifEmpty { null }
                             )).fold(
-                                onSuccess = { updated -> saving = false; onSaved(updated) },
+                                onSuccess = { updated -> saving = false; SyncEventBus.notifyRefresh(); onSaved(updated) },
                                 onFailure = { editError = it.message; saving = false }
                             )
                         }

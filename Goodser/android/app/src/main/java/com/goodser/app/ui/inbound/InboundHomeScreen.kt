@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.goodser.app.data.model.InboundLog
 import com.goodser.app.data.repository.InboundRepository
+import com.goodser.app.ui.SyncEventBus
 import com.goodser.app.ui.components.PullRefreshBox
 import com.goodser.app.ui.components.formatDateTime
 import com.goodser.app.ui.theme.*
@@ -54,6 +55,10 @@ fun InboundHomeScreen(
                 refreshing = false
             }
         }
+    }
+
+    LaunchedEffect(Unit) {
+        SyncEventBus.events.collect { refreshKey++ }
     }
 
     LaunchedEffect(Unit, refreshKey) {

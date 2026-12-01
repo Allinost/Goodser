@@ -21,6 +21,8 @@ import com.goodser.app.data.model.SyncAllResp
 import com.goodser.app.data.repository.AuthRepository
 import com.goodser.app.ui.SyncEventBus
 import com.goodser.app.ui.theme.*
+import com.goodser.app.ui.theme.AppThemeMode
+import com.goodser.app.ui.theme.ThemeController
 import com.goodser.app.util.TokenManager
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -46,6 +48,8 @@ fun SettingsScreen(
     val lastSyncTime by tokenManager.lastSyncTimeFlow.collectAsState(initial = null)
     var showSyncDetail by remember { mutableStateOf(false) }
     var syncDetailData by remember { mutableStateOf<Map<String, Any>?>(null) }
+    val themeMode by ThemeController.mode.collectAsState()
+    var showThemeDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -71,6 +75,7 @@ fun SettingsScreen(
             SettingsItem("标签管理", onClick = onTags)
             SettingsItem("状态编码管理", onClick = onStatusCodes)
             SettingsItem("服务器配置", onClick = onServerConfig)
+            SettingsItem("外观模式", subtitle = themeMode.label, onClick = { showThemeDialog = true })
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
 
             SettingsItem("同步数据", subtitle = if (syncing) "同步中..." else "手动同步所有数据到本地",
@@ -138,6 +143,42 @@ fun SettingsScreen(
             ) { Text("退出登录") }
             Spacer(Modifier.height(32.dp))
         }
+    }
+
+    if (showThemeDialog) {
+        AlertDialog(
+            onDismissRequest = { showThemeDialog = false },
+            title = { Text("外观模式", fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    AppThemeMode.entries.forEach { mode ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    ThemeController.setMode(context, mode)
+                                    showThemeDialog = false
+                                }
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = themeMode == mode,
+                                onClick = {
+                                    ThemeController.setMode(context, mode)
+                                    showThemeDialog = false
+                                }
+                            )
+                            Text(mode.label, fontSize = 15.sp, color = OnBackground)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showThemeDialog = false }) { Text("取消") }
+            },
+            shape = RoundedCornerShape(12.dp)
+        )
     }
 
     if (showSyncDetail && syncDetailData != null) {

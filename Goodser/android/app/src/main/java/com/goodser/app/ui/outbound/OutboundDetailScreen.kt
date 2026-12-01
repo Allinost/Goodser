@@ -20,6 +20,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.goodser.app.ui.SyncEventBus
 import com.goodser.app.ui.components.NetworkImage
 import com.goodser.app.ui.components.resolveImageUrl
 import com.goodser.app.data.model.OutboundOrder
@@ -79,7 +80,7 @@ fun OutboundDetailScreen(
         }
     }
 
-    LaunchedEffect(state.updated) { if (state.updated) onBack() }
+    LaunchedEffect(state.updated) { if (state.updated) { SyncEventBus.notifyRefresh(); onBack() } }
 
     Scaffold(
         topBar = {
@@ -177,7 +178,7 @@ fun OutboundDetailScreen(
                                         modifier = Modifier
                                             .size(44.dp)
                                             .clip(RoundedCornerShape(6.dp))
-                                            .background(Color(0xFFF0F0F0)),
+                                            .background(SurfaceVariant),
                                         contentScale = ContentScale.Crop
                                     )
                                     Spacer(Modifier.width(12.dp))

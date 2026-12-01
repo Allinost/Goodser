@@ -16,4 +16,5 @@
     <color name="tag_green">#FFF6FFED</color>
     <color name="tag_red">#FFFFF2F0</color>
     <color name="tag_gray">#FFF5F5F5</color>
+    <color name="splash_background">#FF0F1115</color>
 </resources>
