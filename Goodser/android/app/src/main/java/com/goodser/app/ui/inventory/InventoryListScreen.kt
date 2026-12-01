@@ -65,6 +65,13 @@ fun InventoryListScreen(
         }
     }
 
+    LaunchedEffect(state.currentInventory?.id) {
+        val inv = state.currentInventory
+        if (inv != null && appState.currentInventory?.id != inv.id) {
+            appViewModel.selectInventory(inv)
+        }
+    }
+
     LaunchedEffect(listState) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
             .collect { lastVisible ->

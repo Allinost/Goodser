@@ -45,14 +45,13 @@ fun GoodserNavGraph() {
         RetrofitClient.init(tokenManager)
         val loggedIn = tokenManager.getAccessToken() != null
         val remembered = tokenManager.getRememberMe()
+        if (loggedIn) {
+            appViewModel.loadInventories()
+        }
         startDest = if (loggedIn && remembered) Screen.Inventory.route else Screen.Login.route
     }
 
     val showBottomBar = currentRoute != null && bottomNavItems.any { it.screen.route == currentRoute }
-
-    LaunchedEffect(Unit) {
-        appViewModel.loadInventories()
-    }
 
     val ready = startDest != null
 
@@ -95,6 +94,7 @@ fun GoodserNavGraph() {
             composable(Screen.Login.route) {
                 LoginScreen(
                     onLoginSuccess = {
+                        appViewModel.loadInventories()
                         navController.navigate(Screen.Inventory.route) {
                             popUpTo(Screen.Login.route) { inclusive = true }
                         }
@@ -107,6 +107,7 @@ fun GoodserNavGraph() {
             composable(Screen.Register.route) {
                 RegisterScreen(
                     onRegisterSuccess = {
+                        appViewModel.loadInventories()
                         navController.navigate(Screen.Inventory.route) {
                             popUpTo(Screen.Login.route) { inclusive = true }
                         }

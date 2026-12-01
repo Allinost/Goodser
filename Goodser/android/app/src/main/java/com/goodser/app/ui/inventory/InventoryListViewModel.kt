@@ -94,6 +94,7 @@ class InventoryListViewModel : ViewModel() {
                     _state.value = _state.value.copy(
                         products = if (page == 1) resp.items else _state.value.products + resp.items,
                         hasMore = resp.hasMore,
+                        totalCount = resp.total,
                         loading = false
                     )
                 },
