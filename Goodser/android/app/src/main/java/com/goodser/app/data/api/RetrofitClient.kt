@@ -24,6 +24,7 @@ object RetrofitClient {
 
     private val okHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            .dns(FallbackDns)
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
@@ -51,7 +52,9 @@ object RetrofitClient {
 
     private fun normalizeUrl(url: String): String {
         val normalized = if (url.endsWith("/")) url else "$url/"
-        return if (!normalized.contains("/api/v1/")) "${normalized}api/v1/" else normalized
+        if (normalized.contains("/api/v1/")) return normalized
+        if (normalized.trimEnd('/').endsWith("/api")) return "${normalized}v1/"
+        return "${normalized}api/v1/"
     }
 
     private fun getRetrofit(baseUrl: String): Retrofit {

@@ -102,16 +102,26 @@ fun ServerConfigScreen(onBack: () -> Unit) {
                             scope.launch {
                                 testingId = server.id; testResult = null
                                 try {
-                                    val url = server.url.trimEnd('/')
-                                    val request = okhttp3.Request.Builder().url(url).build()
-                                    val resp = okhttp3.OkHttpClient.Builder()
-                                        .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
-                                        .readTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
-                                        .build().newCall(request).execute()
-                                    testResult = server.id to (if (resp.isSuccessful) "连接成功" else "响应 ${resp.code}")
-                                    resp.close()
+                                    val base = server.url.trimEnd('/')
+                                    val pingUrl = when {
+                                        base.endsWith("/api/v1") -> "$base/health/ping"
+                                        base.endsWith("/api") -> "$base/v1/health/ping"
+                                        else -> "$base/api/v1/health/ping"
+                                    }
+                                    val message = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                        val request = okhttp3.Request.Builder().url(pingUrl).build()
+                                        val resp = okhttp3.OkHttpClient.Builder()
+                                            .dns(com.goodser.app.data.api.FallbackDns)
+                                            .connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+                                            .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+                                            .build().newCall(request).execute()
+                                        val text = if (resp.isSuccessful) "连接成功" else "响应 ${resp.code}"
+                                        resp.close()
+                                        text
+                                    }
+                                    testResult = server.id to message
                                 } catch (e: Exception) {
-                                    testResult = server.id to "连接失败: ${e.message}"
+                                    testResult = server.id to "连接失败: ${e.message ?: e.javaClass.simpleName}"
                                 }
                                 testingId = null
                             }
