@@ -74,6 +74,9 @@ dependencies {
     // Coil for image loading
     implementation("io.coil-kt:coil-compose:2.6.0")
 
+    // Image cropping with shape/aspect selection
+    implementation("com.github.yalantis:ucrop:2.2.10")
+
     // DataStore
     implementation("androidx.datastore:datastore-preferences:1.1.1")
 

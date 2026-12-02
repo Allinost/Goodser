@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -152,9 +151,6 @@ fun InventoryListScreen(
                     }
                     IconButton(onClick = onExport) {
                         Icon(Icons.Default.Download, "导出平铺图", tint = TextSecondary, modifier = Modifier.size(20.dp))
-                    }
-                    IconButton(onClick = { viewModel.search() }) {
-                        Icon(Icons.Default.Refresh, "刷新", tint = TextSecondary, modifier = Modifier.size(20.dp))
                     }
                     IconButton(onClick = { showCreateDialog = true }) {
                         Icon(Icons.Default.Add, "新建", tint = TextSecondary, modifier = Modifier.size(20.dp))

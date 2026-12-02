@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -84,7 +85,6 @@ fun InboundSingleScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var success by remember { mutableStateOf(false) }
     var imageUploading by remember { mutableStateOf(false) }
-    var showImageSource by remember { mutableStateOf(false) }
 
     val imageCapture = rememberImageCaptureHandler { uri ->
         scope.launch {
@@ -130,14 +130,18 @@ fun InboundSingleScreen(
             Column(
                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp).background(Background)
             ) {
-                CompactDropdown(
-                    label = "入库目录",
-                    value = selectedInventoryName,
-                    options = inventories.map { it.id to it.name },
-                    onSelect = { selectedInventoryId = it },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(12.dp))
+                Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Surface)) {
+                    Column(modifier = Modifier.padding(10.dp)) {
+                        CompactDropdown(
+                            label = "入库目录 *",
+                            value = selectedInventoryName,
+                            options = inventories.map { it.id to it.name },
+                            onSelect = { selectedInventoryId = it },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
 
                 Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Surface)) {
                     Column(modifier = Modifier.padding(10.dp)) {
@@ -158,12 +162,24 @@ fun InboundSingleScreen(
                                     modifier = Modifier.size(72.dp)
                                         .clip(RoundedCornerShape(8.dp))
                                         .border(1.dp, Outline, RoundedCornerShape(8.dp))
-                                        .clickable(enabled = !imageUploading) { showImageSource = true },
+                                        .clickable(enabled = !imageUploading) { imageCapture.takePhoto() },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Icon(Icons.Default.PhotoCamera, null, tint = TextSecondary, modifier = Modifier.size(22.dp))
-                                        Text(if (imageUploading) "上传中…" else "拍照/相册", fontSize = 10.sp, color = TextSecondary)
+                                        Text("拍照", fontSize = 10.sp, color = TextSecondary)
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier.size(72.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .border(1.dp, Outline, RoundedCornerShape(8.dp))
+                                        .clickable(enabled = !imageUploading) { imageCapture.pickGallery() },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Icon(Icons.Default.PhotoLibrary, null, tint = TextSecondary, modifier = Modifier.size(22.dp))
+                                        Text(if (imageUploading) "上传中…" else "上传", fontSize = 10.sp, color = TextSecondary)
                                     }
                                 }
                             }
@@ -285,28 +301,5 @@ fun InboundSingleScreen(
                 }
             }
         }
-    }
-
-    if (showImageSource) {
-        AlertDialog(
-            onDismissRequest = { showImageSource = false },
-            title = { Text("添加商品图片") },
-            text = {
-                Column {
-                    TextButton(
-                        onClick = { showImageSource = false; imageCapture.takePhoto() },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("拍照", color = Primary) }
-                    TextButton(
-                        onClick = { showImageSource = false; imageCapture.pickGallery() },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("从相册选择", color = Primary) }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showImageSource = false }) { Text("取消") }
-            },
-            shape = RoundedCornerShape(12.dp)
-        )
     }
 }
