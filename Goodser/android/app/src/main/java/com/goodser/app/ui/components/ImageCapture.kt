@@ -76,7 +76,6 @@ fun rememberImageCaptureHandler(onImageReady: (Uri) -> Unit): ImageCaptureHandle
 
     fun launchCrop(source: Uri) {
         val (width, height) = imageSize(context, source)
-        val sourceAspect = if (height > 0) width.toFloat() / height.toFloat() else 9f / 16f
         val output = createCacheUri("goodser_crop_", ".png")
         cropOutput = output
         val options = UCrop.Options().apply {
@@ -96,7 +95,7 @@ fun rememberImageCaptureHandler(onImageReady: (Uri) -> Unit): ImageCaptureHandle
                 AspectRatio("3:2", 3f, 2f),
                 AspectRatio("圆", 1.03f, 1f),
                 AspectRatio("椭圆", 2.06f, 3f),
-                AspectRatio("自由", sourceAspect, sourceAspect)
+                AspectRatio("自由", 0f, 1f)
             )
         }
         try {
