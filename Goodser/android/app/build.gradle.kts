@@ -76,6 +76,7 @@ dependencies {
 
     // Image cropping with shape/aspect selection
     implementation("com.github.yalantis:ucrop:2.2.10")
+    implementation("androidx.appcompat:appcompat:1.7.0")
 
     // DataStore
     implementation("androidx.datastore:datastore-preferences:1.1.1")
