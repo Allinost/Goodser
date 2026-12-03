@@ -1,5 +1,6 @@
 ﻿package com.goodser.app.ui.settings
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -23,8 +24,11 @@ import com.goodser.app.ui.SyncEventBus
 import com.goodser.app.ui.theme.*
 import com.goodser.app.ui.theme.AppThemeMode
 import com.goodser.app.ui.theme.ThemeController
+import com.goodser.app.util.ImageCacheManager
 import com.goodser.app.util.TokenManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -51,6 +55,54 @@ fun SettingsScreen(
     var syncDetailData by remember { mutableStateOf<Map<String, Any>?>(null) }
     val themeMode by ThemeController.mode.collectAsState()
     var showThemeDialog by remember { mutableStateOf(false) }
+    var showCacheDialog by remember { mutableStateOf(false) }
+    var cacheLimit by remember { mutableLongStateOf(ImageCacheManager.limitBytes(context)) }
+    var cacheSize by remember { mutableLongStateOf(0L) }
+    var unusedCacheSize by remember { mutableLongStateOf(0L) }
+    var cacheBusy by remember { mutableStateOf(false) }
+
+    fun refreshCacheInfo() {
+        scope.launch {
+            cacheSize = withContext(Dispatchers.IO) { ImageCacheManager.currentCacheSize(context) }
+            unusedCacheSize = withContext(Dispatchers.IO) { ImageCacheManager.unusedCacheSize(context) }
+        }
+    }
+
+    fun applyCacheLimit(bytes: Long) {
+        if (cacheBusy) return
+        scope.launch {
+            cacheBusy = true
+            withContext(Dispatchers.IO) { ImageCacheManager.setLimit(context, bytes) }
+            cacheLimit = bytes
+            cacheBusy = false
+            refreshCacheInfo()
+            Toast.makeText(context, "缓存上限已设为 ${ImageCacheManager.label(bytes)}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun clearImageCache() {
+        if (cacheBusy) return
+        scope.launch {
+            cacheBusy = true
+            withContext(Dispatchers.IO) { ImageCacheManager.clearCurrent(context) }
+            cacheBusy = false
+            refreshCacheInfo()
+            Toast.makeText(context, "已清理图片缓存", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun clearUnusedImageCache() {
+        if (cacheBusy) return
+        scope.launch {
+            cacheBusy = true
+            withContext(Dispatchers.IO) { ImageCacheManager.clearUnused(context) }
+            cacheBusy = false
+            refreshCacheInfo()
+            Toast.makeText(context, "已清理无用缓存", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    LaunchedEffect(Unit) { refreshCacheInfo() }
 
     Scaffold(
         topBar = {
@@ -78,6 +130,14 @@ fun SettingsScreen(
             SettingsItem("服务器配置", onClick = onServerConfig)
             SettingsItem("统计", subtitle = "库存、订单与系列分布", onClick = onStats)
             SettingsItem("外观模式", subtitle = themeMode.label, onClick = { showThemeDialog = true })
+            SettingsItem(
+                "图片缓存",
+                subtitle = "${ImageCacheManager.formatSize(cacheSize)} / ${ImageCacheManager.label(cacheLimit)}",
+                onClick = {
+                    showCacheDialog = true
+                    refreshCacheInfo()
+                }
+            )
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
 
             SettingsItem("同步数据", subtitle = if (syncing) "同步中..." else "手动同步所有数据到本地",
@@ -178,6 +238,74 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showThemeDialog = false }) { Text("取消") }
+            },
+            shape = RoundedCornerShape(12.dp)
+        )
+    }
+
+    if (showCacheDialog) {
+        AlertDialog(
+            onDismissRequest = { showCacheDialog = false },
+            title = { Text("图片缓存", fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("当前缓存", fontSize = 13.sp, color = TextSecondary)
+                        Text(ImageCacheManager.formatSize(cacheSize), fontSize = 13.sp, color = OnBackground, fontWeight = FontWeight.Medium)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("无用缓存", fontSize = 13.sp, color = TextSecondary)
+                        Text(ImageCacheManager.formatSize(unusedCacheSize), fontSize = 13.sp, color = TextSecondary)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text("缓存上限", fontSize = 13.sp, color = TextSecondary)
+                    ImageCacheManager.LIMIT_OPTIONS.forEach { option ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = !cacheBusy) { applyCacheLimit(option) }
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = cacheLimit == option,
+                                onClick = { applyCacheLimit(option) },
+                                enabled = !cacheBusy
+                            )
+                            Text(ImageCacheManager.label(option), fontSize = 15.sp, color = OnBackground)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    if (cacheBusy) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("处理中...", fontSize = 12.sp, color = TextSecondary)
+                        }
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(onClick = { clearImageCache() }) { Text("清理缓存") }
+                            TextButton(
+                                onClick = { clearUnusedImageCache() },
+                                enabled = unusedCacheSize > 0
+                            ) { Text("清理无用缓存") }
+                        }
+                    }
+                    Text(
+                        "图片会优先从本地缓存读取，缓存越大越流畅；无用缓存是切换上限后遗留的旧缓存。",
+                        fontSize = 11.sp,
+                        color = TextSecondary
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showCacheDialog = false }) { Text("完成") }
             },
             shape = RoundedCornerShape(12.dp)
         )
