@@ -345,7 +345,10 @@ fun CropEditorDialog(
                             }
                         }
                     },
-                    onTab = { tab = it }
+                    onTab = {
+                        tab = it
+                        if (it == EditTab.CORRECT) correctionOn = true
+                    }
                 )
             }
         }
