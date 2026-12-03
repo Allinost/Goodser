@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import com.goodser.app.data.api.RetrofitClient
 import com.goodser.app.data.model.SyncAllResp
 import com.goodser.app.data.repository.AuthRepository
+import com.goodser.app.data.repository.ImageCacheRepository
 import com.goodser.app.ui.SyncEventBus
 import com.goodser.app.ui.theme.*
 import com.goodser.app.ui.theme.AppThemeMode
@@ -47,6 +48,7 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     val tokenManager = remember { TokenManager(context) }
     val authRepo = remember { AuthRepository(tokenManager) }
+    val imageCacheRepo = remember { ImageCacheRepository() }
     val username by tokenManager.usernameFlow.collectAsState(initial = null)
     var syncing by remember { mutableStateOf(false) }
     var syncError by remember { mutableStateOf<String?>(null) }
@@ -58,13 +60,12 @@ fun SettingsScreen(
     var showCacheDialog by remember { mutableStateOf(false) }
     var cacheLimit by remember { mutableLongStateOf(ImageCacheManager.limitBytes(context)) }
     var cacheSize by remember { mutableLongStateOf(0L) }
-    var unusedCacheSize by remember { mutableLongStateOf(0L) }
+    var unusedInfo by remember { mutableStateOf("点击下方按钮分析数据库中已删除的图片") }
     var cacheBusy by remember { mutableStateOf(false) }
 
     fun refreshCacheInfo() {
         scope.launch {
             cacheSize = withContext(Dispatchers.IO) { ImageCacheManager.currentCacheSize(context) }
-            unusedCacheSize = withContext(Dispatchers.IO) { ImageCacheManager.unusedCacheSize(context) }
         }
     }
 
@@ -72,7 +73,10 @@ fun SettingsScreen(
         if (cacheBusy) return
         scope.launch {
             cacheBusy = true
-            withContext(Dispatchers.IO) { ImageCacheManager.setLimit(context, bytes) }
+            withContext(Dispatchers.IO) {
+                ImageCacheManager.setLimit(context, bytes)
+                ImageCacheManager.trimToLimit(context)
+            }
             cacheLimit = bytes
             cacheBusy = false
             refreshCacheInfo()
@@ -84,9 +88,10 @@ fun SettingsScreen(
         if (cacheBusy) return
         scope.launch {
             cacheBusy = true
-            withContext(Dispatchers.IO) { ImageCacheManager.clearCurrent(context) }
+            withContext(Dispatchers.IO) { ImageCacheManager.clearCache(context) }
             cacheBusy = false
             refreshCacheInfo()
+            unusedInfo = "点击下方按钮分析数据库中已删除的图片"
             Toast.makeText(context, "已清理图片缓存", Toast.LENGTH_SHORT).show()
         }
     }
@@ -95,10 +100,24 @@ fun SettingsScreen(
         if (cacheBusy) return
         scope.launch {
             cacheBusy = true
-            withContext(Dispatchers.IO) { ImageCacheManager.clearUnused(context) }
+            unusedInfo = "正在分析数据库中的图片引用…"
+            val result = withContext(Dispatchers.IO) {
+                imageCacheRepo.collectValidImageUrls().mapCatching { valid ->
+                    ImageCacheManager.clearUnused(context, valid)
+                }
+            }
             cacheBusy = false
             refreshCacheInfo()
-            Toast.makeText(context, "已清理无用缓存", Toast.LENGTH_SHORT).show()
+            result.fold(
+                onSuccess = { res ->
+                    unusedInfo = "已清理 ${res.removedCount} 项，释放 ${ImageCacheManager.formatSize(res.freedBytes)}"
+                    Toast.makeText(context, "无用缓存已清理", Toast.LENGTH_SHORT).show()
+                },
+                onFailure = { err ->
+                    unusedInfo = "分析失败：${err.message ?: "请检查网络"}"
+                    Toast.makeText(context, "分析失败，请检查网络", Toast.LENGTH_SHORT).show()
+                }
+            )
         }
     }
 
@@ -256,13 +275,8 @@ fun SettingsScreen(
                         Text("当前缓存", fontSize = 13.sp, color = TextSecondary)
                         Text(ImageCacheManager.formatSize(cacheSize), fontSize = 13.sp, color = OnBackground, fontWeight = FontWeight.Medium)
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("无用缓存", fontSize = 13.sp, color = TextSecondary)
-                        Text(ImageCacheManager.formatSize(unusedCacheSize), fontSize = 13.sp, color = TextSecondary)
-                    }
+                    Text("无用缓存", fontSize = 13.sp, color = TextSecondary)
+                    Text(unusedInfo, fontSize = 11.sp, color = TextSecondary)
                     Spacer(Modifier.height(10.dp))
                     Text("缓存上限", fontSize = 13.sp, color = TextSecondary)
                     ImageCacheManager.LIMIT_OPTIONS.forEach { option ->
@@ -291,14 +305,13 @@ fun SettingsScreen(
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             TextButton(onClick = { clearImageCache() }) { Text("清理缓存") }
-                            TextButton(
-                                onClick = { clearUnusedImageCache() },
-                                enabled = unusedCacheSize > 0
-                            ) { Text("清理无用缓存") }
+                            TextButton(onClick = { clearUnusedImageCache() }) {
+                                Text("分析并清理无用缓存")
+                            }
                         }
                     }
                     Text(
-                        "图片会优先从本地缓存读取，缓存越大越流畅；无用缓存是切换上限后遗留的旧缓存。",
+                        "调大上限不会清理，调小上限会按最久未使用顺序清理到新上限。无用缓存指数据库中已不再引用的图片。",
                         fontSize = 11.sp,
                         color = TextSecondary
                     )
