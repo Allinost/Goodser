@@ -24,6 +24,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -61,6 +62,7 @@ private enum class CropMode(val label: String, val ratio: Float? = null, val mas
     R16_9("16:9", 16f / 9f),
     CIRCLE("圆", 1f, MaskType.CIRCLE),
     ELLIPSE("椭圆", 2f / 3f, MaskType.ELLIPSE),
+    ELLIPSE_H("椭圆", 3f / 2f, MaskType.ELLIPSE),
     FREE("自由", noCrop = false)
 }
 
@@ -140,6 +142,8 @@ fun CropEditorDialog(
                         .fillMaxWidth()
                         .weight(1f)
                         .padding(horizontal = 6.dp)
+                        .background(Color(0xFF0B0D10))
+                        .clipToBounds()
                         .onSizeChanged { canvasSize = it }
                 ) {
                     val matrix = previewMatrix(working, canvasSize, scale, rotation, offset)
@@ -149,6 +153,7 @@ fun CropEditorDialog(
                     ComposeCanvas(
                         modifier = Modifier
                             .fillMaxSize()
+                            .clipToBounds()
                             .pointerInput(tab, mode, correctionOn, canvasSize) {
                                 if ((tab == EditTab.CORRECT && correctionOn) ||
                                     (tab == EditTab.CROP && mode == CropMode.FREE)
@@ -376,6 +381,7 @@ private fun Panel(
                     val toggled = when {
                         item == CropMode.R2_3 && mode == CropMode.R3_2 -> true
                         item == CropMode.R9_16 && mode == CropMode.R16_9 -> true
+                        item == CropMode.ELLIPSE && mode == CropMode.ELLIPSE_H -> true
                         else -> mode == item
                     }
                     val label = when {
@@ -395,6 +401,8 @@ private fun Panel(
                                         onMode(if (mode == CropMode.R2_3) CropMode.R3_2 else CropMode.R2_3)
                                     item == CropMode.R9_16 && toggled ->
                                         onMode(if (mode == CropMode.R9_16) CropMode.R16_9 else CropMode.R9_16)
+                                    item == CropMode.ELLIPSE && toggled ->
+                                        onMode(if (mode == CropMode.ELLIPSE) CropMode.ELLIPSE_H else CropMode.ELLIPSE)
                                     else -> onMode(item)
                                 }
                             }
