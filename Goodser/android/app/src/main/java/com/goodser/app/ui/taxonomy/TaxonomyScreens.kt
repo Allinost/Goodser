@@ -1,9 +1,14 @@
 package com.goodser.app.ui.taxonomy
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -53,9 +58,12 @@ private fun TaxonomyScaffold(
 }
 
 @Composable
-private fun SectionCard(content: @Composable ColumnScope.() -> Unit) {
+private fun SectionCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
     Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         shape = RoundedCornerShape(10.dp),
         colors = CardDefaults.cardColors(containerColor = Surface)
     ) {
@@ -64,7 +72,12 @@ private fun SectionCard(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-fun SeriesScreen(inventoryId: String, inventoryName: String, onBack: () -> Unit) {
+fun SeriesScreen(
+    inventoryId: String,
+    inventoryName: String,
+    onBack: () -> Unit,
+    onOpenSeries: (SeriesSummary) -> Unit = {}
+) {
     val repo = remember { TaxonomyRepository() }
     var items by remember { mutableStateOf<List<SeriesSummary>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -88,8 +101,11 @@ fun SeriesScreen(inventoryId: String, inventoryName: String, onBack: () -> Unit)
             items.isEmpty() -> EmptyState(title = "暂无系列", description = "商品设置系列后会在这里汇总", modifier = Modifier.padding(padding))
             else -> LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(vertical = 8.dp)) {
                 items(items) { s ->
-                    SectionCard {
-                        Text(s.seriesName.ifBlank { "未命名系列" }, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = OnBackground)
+                    SectionCard(modifier = Modifier.clickable { onOpenSeries(s) }) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(s.seriesName.ifBlank { "未命名系列" }, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = OnBackground, modifier = Modifier.weight(1f))
+                            Text("›", fontSize = 24.sp, color = TextSecondary)
+                        }
                         Spacer(Modifier.height(6.dp))
                         Row {
                             Text("商品 ${s.productCount}", fontSize = 13.sp, color = Primary, modifier = Modifier.weight(1f))
@@ -103,7 +119,12 @@ fun SeriesScreen(inventoryId: String, inventoryName: String, onBack: () -> Unit)
 }
 
 @Composable
-fun CatalogScreen(inventoryId: String, inventoryName: String, onBack: () -> Unit) {
+fun CatalogScreen(
+    inventoryId: String,
+    inventoryName: String,
+    onBack: () -> Unit,
+    onOpenCatalog: (Catalog) -> Unit = {}
+) {
     val repo = remember { TaxonomyRepository() }
     var items by remember { mutableStateOf<List<Catalog>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -127,7 +148,7 @@ fun CatalogScreen(inventoryId: String, inventoryName: String, onBack: () -> Unit
             items.isEmpty() -> EmptyState(title = "暂无图鉴", description = "可在 Web 端创建图鉴并切割柄图", modifier = Modifier.padding(padding))
             else -> LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(vertical = 8.dp)) {
                 items(items, key = { it.id }) { c ->
-                    SectionCard {
+                    SectionCard(modifier = Modifier.clickable { onOpenCatalog(c) }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             NetworkImage(c.coverUrl.ifBlank { null }, null, Modifier.size(64.dp))
                             Spacer(Modifier.width(10.dp))
@@ -137,10 +158,299 @@ fun CatalogScreen(inventoryId: String, inventoryName: String, onBack: () -> Unit
                                 Spacer(Modifier.height(4.dp))
                                 Text("${c.imageCount} 张原图 · ${c.itemCount} 个柄图", fontSize = 12.sp, color = Primary)
                             }
+                            Text("›", fontSize = 24.sp, color = TextSecondary)
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun SeriesDetailScreen(
+    inventoryId: String,
+    seriesId: String,
+    seriesName: String,
+    onBack: () -> Unit,
+    onProductClick: (String) -> Unit
+) {
+    val repo = remember { TaxonomyRepository() }
+    val scope = rememberCoroutineScope()
+    var summary by remember { mutableStateOf<SeriesSummary?>(null) }
+    var products by remember { mutableStateOf<List<Product>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var loadingMore by remember { mutableStateOf(false) }
+    var hasMore by remember { mutableStateOf(false) }
+    var page by remember { mutableIntStateOf(1) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(inventoryId, seriesId, refreshKey) {
+        if (inventoryId.isBlank() || seriesId.isBlank()) return@LaunchedEffect
+        loading = true
+        error = null
+        products = emptyList()
+        page = 1
+        repo.series(inventoryId).onSuccess { list ->
+            summary = list.firstOrNull { it.seriesId == seriesId }
+        }
+        repo.seriesProducts(inventoryId, seriesId, 1).fold(
+            onSuccess = {
+                products = it.items
+                hasMore = it.hasMore
+                loading = false
+            },
+            onFailure = {
+                error = it.message
+                loading = false
+            }
+        )
+    }
+
+    fun loadMore() {
+        if (loadingMore || !hasMore) return
+        loadingMore = true
+        scope.launch {
+            repo.seriesProducts(inventoryId, seriesId, page + 1).fold(
+                onSuccess = {
+                    products = products + it.items
+                    hasMore = it.hasMore
+                    page += 1
+                    loadingMore = false
+                },
+                onFailure = { loadingMore = false }
+            )
+        }
+    }
+
+    val title = summary?.seriesName?.ifBlank { seriesName } ?: seriesName
+    TaxonomyScaffold("系列 · ${title.ifBlank { "详情" }}", onBack) { padding ->
+        when {
+            loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            error != null -> ErrorState(error ?: "加载失败", onRetry = { refreshKey++ }, modifier = Modifier.padding(padding))
+            else -> LazyColumn(
+                Modifier.fillMaxSize().padding(padding),
+                contentPadding = PaddingValues(vertical = 8.dp)
+            ) {
+                item {
+                    SectionCard {
+                        Text(title.ifBlank { "未命名系列" }, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = OnBackground)
+                        Spacer(Modifier.height(8.dp))
+                        Row {
+                            Text("商品 ${summary?.productCount ?: products.size}", fontSize = 13.sp, color = Primary, modifier = Modifier.weight(1f))
+                            Text("可用 ${summary?.available ?: 0}", fontSize = 13.sp, color = TextSecondary, modifier = Modifier.weight(1f))
+                            Text("总量 ${summary?.totalQuantity ?: 0}", fontSize = 13.sp, color = TextSecondary)
+                        }
+                    }
+                }
+                if (products.isEmpty()) {
+                    item {
+                        EmptyState(
+                            title = "该系列暂无商品",
+                            description = "在商品编辑里选择这个系列后就会出现在这里",
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                } else {
+                    items(products, key = { it.id }) { p ->
+                        SectionCard(modifier = Modifier.clickable { onProductClick(p.id) }) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                NetworkImage(p.imageUrl, null, Modifier.size(56.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        p.name.ifBlank { "未命名商品" },
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 14.sp,
+                                        color = OnBackground,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(p.code, fontSize = 11.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Spacer(Modifier.height(3.dp))
+                                    Row {
+                                        Text("库存 ${p.quantity}", fontSize = 12.sp, color = Primary)
+                                        val price = p.expectedPrice ?: p.marketPrice ?: p.originalPrice
+                                        if (price != null && price > 0) {
+                                            Spacer(Modifier.width(12.dp))
+                                            Text("¥${"%.2f".format(Locale.CHINA, price)}", fontSize = 12.sp, color = TextSecondary)
+                                        }
+                                    }
+                                }
+                                Text("›", fontSize = 24.sp, color = TextSecondary)
+                            }
+                        }
+                    }
+                    if (hasMore) {
+                        item {
+                            Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
+                                OutlinedButton(onClick = { loadMore() }, enabled = !loadingMore) {
+                                    if (loadingMore) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    else Text("加载更多")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CatalogDetailScreen(
+    catalogId: String,
+    catalogName: String,
+    onBack: () -> Unit,
+    onProductClick: (String) -> Unit
+) {
+    val repo = remember { TaxonomyRepository() }
+    var detail by remember { mutableStateOf<CatalogDetail?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var tab by remember { mutableIntStateOf(0) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(catalogId, refreshKey) {
+        if (catalogId.isBlank()) return@LaunchedEffect
+        loading = true
+        error = null
+        repo.catalogDetail(catalogId).fold(
+            onSuccess = { detail = it; loading = false },
+            onFailure = { error = it.message; loading = false }
+        )
+    }
+
+    val title = detail?.title?.ifBlank { catalogName } ?: catalogName
+    TaxonomyScaffold(title.ifBlank { "图鉴详情" }, onBack) { padding ->
+        when {
+            loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            error != null -> ErrorState(error ?: "加载失败", onRetry = { refreshKey++ }, modifier = Modifier.padding(padding))
+            detail == null -> EmptyState(title = "图鉴不存在", modifier = Modifier.padding(padding))
+            else -> {
+                val d = detail!!
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                    contentPadding = PaddingValues(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = Surface)
+                        ) {
+                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
+                                NetworkImage(d.coverUrl.ifBlank { null }, null, Modifier.size(76.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(d.title.ifBlank { "未命名图鉴" }, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = OnBackground)
+                                    if (d.remark.isNotBlank()) {
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(d.remark, fontSize = 12.sp, color = TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    Spacer(Modifier.height(6.dp))
+                                    Text("${d.imageCount} 张原图 · ${d.itemCount} 个柄图", fontSize = 12.sp, color = Primary)
+                                }
+                            }
+                        }
+                    }
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = tab == 0,
+                                onClick = { tab = 0 },
+                                label = { Text("柄图 ${d.items.size}") }
+                            )
+                            FilterChip(
+                                selected = tab == 1,
+                                onClick = { tab = 1 },
+                                label = { Text("原图 ${d.images.size}") }
+                            )
+                        }
+                    }
+                    if (tab == 0) {
+                        gridItems(d.items.sortedBy { it.sortOrder }, key = { it.id }) { item ->
+                            CatalogItemCard(item) {
+                                if (item.productId.isNotBlank()) onProductClick(item.productId)
+                            }
+                        }
+                    } else {
+                        gridItems(d.images, key = { it.id }) { image ->
+                            CatalogImageCard(image)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CatalogItemCard(item: CatalogItem, onClick: () -> Unit) {
+    val lines = item.remark.lineSequence().toList()
+    val price = lines.firstOrNull { it.startsWith("零售价") }
+    val barcode = lines.firstOrNull { it.startsWith("条码") }
+    val size = lines.firstOrNull { it.startsWith("尺寸") }
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(enabled = item.productId.isNotBlank(), onClick = onClick),
+        shape = RoundedCornerShape(10.dp),
+        colors = CardDefaults.cardColors(containerColor = Surface)
+    ) {
+        Column {
+            NetworkImage(
+                (item.thumbUrl.ifBlank { item.imageUrl }).ifBlank { null },
+                null,
+                Modifier.fillMaxWidth().aspectRatio(1f)
+            )
+            Column(Modifier.padding(8.dp)) {
+                Text(
+                    item.title.ifBlank { "未命名柄图" },
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
+                    color = OnBackground,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (price != null) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(price, fontSize = 12.sp, color = Primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (barcode != null) {
+                    Text(barcode, fontSize = 10.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (size != null) {
+                    Text(size, fontSize = 10.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CatalogImageCard(image: CatalogImage) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(10.dp),
+        colors = CardDefaults.cardColors(containerColor = Surface)
+    ) {
+        Column {
+            NetworkImage(image.imageUrl.ifBlank { null }, null, Modifier.fillMaxWidth().aspectRatio(1f))
+            Text(
+                when (image.cropStatus) {
+                    "done" -> "已切割"
+                    "processing" -> "切割中"
+                    "failed" -> "切割失败"
+                    else -> "待切割"
+                },
+                fontSize = 11.sp,
+                color = TextSecondary,
+                modifier = Modifier.padding(8.dp)
+            )
         }
     }
 }

@@ -161,6 +161,9 @@ interface GoodserApi {
     @GET("goodser-catalog/catalogs")
     suspend fun listCatalogs(@Query("inventory_id") inventoryId: String): ApiResponse<ItemsResp<Catalog>>
 
+    @GET("goodser-catalog/catalogs/{id}")
+    suspend fun getCatalog(@Path("id") catalogId: String): ApiResponse<CatalogDetail>
+
     // Export
     @POST("zzz-goodser/inventories/{inventoryId}/exports/preview")
     suspend fun previewExport(

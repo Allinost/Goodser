@@ -177,14 +177,57 @@ fun GoodserNavGraph() {
                 SeriesScreen(
                     inventoryId = appState.currentInventory?.id ?: "",
                     inventoryName = appState.currentInventory?.name ?: "",
-                    onBack = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() },
+                    onOpenSeries = { series ->
+                        navController.navigate(
+                            Screen.SeriesDetail.createRoute(series.seriesId, series.seriesName)
+                        )
+                    }
+                )
+            }
+            composable(
+                Screen.SeriesDetail.route,
+                arguments = listOf(
+                    navArgument("seriesId") { type = NavType.StringType },
+                    navArgument("name") { type = NavType.StringType; defaultValue = "" }
+                )
+            ) {
+                SeriesDetailScreen(
+                    inventoryId = appState.currentInventory?.id ?: "",
+                    seriesId = it.arguments?.getString("seriesId") ?: "",
+                    seriesName = it.arguments?.getString("name") ?: "",
+                    onBack = { navController.popBackStack() },
+                    onProductClick = { productId ->
+                        navController.navigate(Screen.ProductDetail.createRoute(productId))
+                    }
                 )
             }
             composable(Screen.Catalogs.route) {
                 CatalogScreen(
                     inventoryId = appState.currentInventory?.id ?: "",
                     inventoryName = appState.currentInventory?.name ?: "",
-                    onBack = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() },
+                    onOpenCatalog = { catalog ->
+                        navController.navigate(
+                            Screen.CatalogDetail.createRoute(catalog.id, catalog.title)
+                        )
+                    }
+                )
+            }
+            composable(
+                Screen.CatalogDetail.route,
+                arguments = listOf(
+                    navArgument("catalogId") { type = NavType.StringType },
+                    navArgument("name") { type = NavType.StringType; defaultValue = "" }
+                )
+            ) {
+                CatalogDetailScreen(
+                    catalogId = it.arguments?.getString("catalogId") ?: "",
+                    catalogName = it.arguments?.getString("name") ?: "",
+                    onBack = { navController.popBackStack() },
+                    onProductClick = { productId ->
+                        navController.navigate(Screen.ProductDetail.createRoute(productId))
+                    }
                 )
             }
             composable(Screen.Combos.route) {

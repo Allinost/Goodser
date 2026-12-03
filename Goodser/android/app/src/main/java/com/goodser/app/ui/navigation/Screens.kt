@@ -1,5 +1,6 @@
 ﻿package com.goodser.app.ui.navigation
 
+import android.net.Uri
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.Logout
@@ -46,7 +47,15 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     }
     object Export : Screen("export_flatlay", "导出平铺图")
     object Series : Screen("series", "系列视图")
+    object SeriesDetail : Screen("series_detail/{seriesId}?name={name}", "系列详情") {
+        fun createRoute(seriesId: String, name: String) =
+            "series_detail/$seriesId?name=${Uri.encode(name)}"
+    }
     object Catalogs : Screen("catalogs", "电子图鉴")
+    object CatalogDetail : Screen("catalog_detail/{catalogId}?name={name}", "图鉴详情") {
+        fun createRoute(catalogId: String, name: String) =
+            "catalog_detail/$catalogId?name=${Uri.encode(name)}"
+    }
     object Combos : Screen("combos", "组合包")
     object Bundles : Screen("bundles", "捆")
     object Stats : Screen("stats", "统计")

@@ -83,6 +83,47 @@ data class Catalog(
     @SerializedName("updated_at") val updatedAt: String = ""
 )
 
+data class CatalogImage(
+    @SerializedName("_id") val id: String = "",
+    @SerializedName("catalog_id") val catalogId: String = "",
+    @SerializedName("image_url") val imageUrl: String = "",
+    @SerializedName("width") val width: Int = 0,
+    @SerializedName("height") val height: Int = 0,
+    @SerializedName("crop_status") val cropStatus: String = "",
+    @SerializedName("crop_error") val cropError: String = "",
+    @SerializedName("created_at") val createdAt: String = ""
+)
+
+data class CatalogItem(
+    @SerializedName("_id") val id: String = "",
+    @SerializedName("catalog_id") val catalogId: String = "",
+    @SerializedName("image_id") val imageId: String = "",
+    @SerializedName("product_id") val productId: String = "",
+    @SerializedName("title") val title: String = "",
+    @SerializedName("remark") val remark: String = "",
+    @SerializedName("image_url") val imageUrl: String = "",
+    @SerializedName("thumb_url") val thumbUrl: String = "",
+    @SerializedName("sort_order") val sortOrder: Int = 0,
+    @SerializedName("status") val status: String = "",
+    @SerializedName("created_at") val createdAt: String = "",
+    @SerializedName("updated_at") val updatedAt: String = ""
+)
+
+data class CatalogDetail(
+    @SerializedName("_id") val id: String = "",
+    @SerializedName("inventory_id") val inventoryId: String = "",
+    @SerializedName("title") val title: String = "",
+    @SerializedName("remark") val remark: String = "",
+    @SerializedName("cover_url") val coverUrl: String = "",
+    @SerializedName("status") val status: String = "",
+    @SerializedName("image_count") val imageCount: Int = 0,
+    @SerializedName("item_count") val itemCount: Int = 0,
+    @SerializedName("created_at") val createdAt: String = "",
+    @SerializedName("updated_at") val updatedAt: String = "",
+    @SerializedName("images") val images: List<CatalogImage> = emptyList(),
+    @SerializedName("items") val items: List<CatalogItem> = emptyList()
+)
+
 data class StatsStock(
     @SerializedName("total_products") val totalProducts: Int = 0,
     @SerializedName("available") val available: Int = 0,

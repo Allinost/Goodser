@@ -80,6 +80,7 @@ data class QueryProductsReq(
     @SerializedName("status_code") val statusCode: String? = null,
     @SerializedName("main_zone") val mainZone: String? = null,
     @SerializedName("tag_id") val tagId: String? = null,
+    @SerializedName("series_id") val seriesId: String? = null,
     @SerializedName("page") val page: Int? = 1,
     @SerializedName("page_size") val pageSize: Int? = 20,
     @SerializedName("sort_by") val sortBy: String? = null,
