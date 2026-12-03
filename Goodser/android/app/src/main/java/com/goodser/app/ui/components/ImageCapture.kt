@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import com.goodser.app.data.model.LocalImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -29,22 +30,27 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/**
+ * 编辑后的图片先保存在内存中，入库提交时才上传。
+ * 未提交的图片不会写入手机磁盘。
+ */
 class ImageCaptureHandler(
     val takePhoto: () -> Unit,
     val pickGallery: () -> Unit
 )
 
 @Composable
-fun rememberImageCaptureHandler(onImageReady: (Uri) -> Unit): ImageCaptureHandler {
+fun rememberImageCaptureHandler(onImageReady: (LocalImage) -> Unit): ImageCaptureHandler {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val authority = "${context.packageName}.fileprovider"
     var editingBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var pendingCameraFile by remember { mutableStateOf<File?>(null) }
 
-    fun openEditor(uri: Uri) {
+    fun openEditor(uri: Uri, cleanup: (() -> Unit)? = null) {
         scope.launch {
             val bitmap = withContext(Dispatchers.IO) { decodeEditableBitmap(context, uri) }
+            cleanup?.invoke()
             if (bitmap != null) editingBitmap = bitmap
             else Toast.makeText(context, "无法读取图片", Toast.LENGTH_SHORT).show()
         }
@@ -54,8 +60,13 @@ fun rememberImageCaptureHandler(onImageReady: (Uri) -> Unit): ImageCaptureHandle
         ActivityResultContracts.TakePicture()
     ) { success ->
         val file = pendingCameraFile
+        pendingCameraFile = null
         if (success && file != null) {
-            openEditor(FileProvider.getUriForFile(context, authority, file))
+            openEditor(FileProvider.getUriForFile(context, authority, file)) {
+                file.delete()
+            }
+        } else {
+            file?.delete()
         }
     }
 
@@ -88,11 +99,8 @@ fun rememberImageCaptureHandler(onImageReady: (Uri) -> Unit): ImageCaptureHandle
             bitmap = bitmap,
             onCancel = { editingBitmap = null },
             onDone = { output ->
-                scope.launch {
-                    val uri = withContext(Dispatchers.IO) { saveEditableBitmap(context, output) }
-                    editingBitmap = null
-                    if (uri != null) onImageReady(uri)
-                }
+                editingBitmap = null
+                onImageReady(LocalImage(bitmap = output))
             }
         )
     }
@@ -109,7 +117,7 @@ fun decodeEditableBitmap(context: Context, uri: Uri): Bitmap? {
             val source = ImageDecoder.createSource(context.contentResolver, uri)
             ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                val scale = min(1f, 2048f / max(info.size.width, info.size.height))
+                val scale = min(1f, 1600f / max(info.size.width, info.size.height))
                 if (scale < 1f) {
                     decoder.setTargetSize(
                         (info.size.width * scale).roundToInt().coerceAtLeast(1),
@@ -121,7 +129,7 @@ fun decodeEditableBitmap(context: Context, uri: Uri): Bitmap? {
             val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
             var sample = 1
-            while (max(options.outWidth, options.outHeight) / sample > 2048) sample *= 2
+            while (max(options.outWidth, options.outHeight) / sample > 1600) sample *= 2
             val decodeOptions = BitmapFactory.Options().apply { inSampleSize = sample }
             context.contentResolver.openInputStream(uri)?.use {
                 BitmapFactory.decodeStream(it, null, decodeOptions)
@@ -132,11 +140,12 @@ fun decodeEditableBitmap(context: Context, uri: Uri): Bitmap? {
     }
 }
 
-fun saveEditableBitmap(context: Context, bitmap: Bitmap): Uri? {
+/** 需要真正上传文件时（例如拍照识别），把内存图片临时写成文件。 */
+fun bitmapToCacheFile(context: Context, bitmap: Bitmap, prefix: String): File? {
     return try {
-        val file = File.createTempFile("goodser_crop_", ".png", context.cacheDir)
-        FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val file = File.createTempFile(prefix, ".jpg", context.cacheDir)
+        FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+        file
     } catch (_: Exception) {
         null
     }

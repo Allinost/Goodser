@@ -1,6 +1,7 @@
 package com.goodser.app.data.model
 
 import com.google.gson.annotations.SerializedName
+import kotlin.jvm.Transient
 
 data class InboundLog(
     @SerializedName("_id") val id: String,
@@ -54,7 +55,8 @@ data class InboundBatchItem(
     @SerializedName("storage_location") val storageLocation: String? = null,
     @SerializedName("image_url") val imageUrl: String? = null,
     @SerializedName("images") val images: List<String>? = null,
-    @SerializedName("tags") val tags: List<String>? = null
+    @SerializedName("tags") val tags: List<String>? = null,
+    @Transient val localImages: List<LocalImage> = emptyList()
 )
 
 data class InboundSearchImportReq(

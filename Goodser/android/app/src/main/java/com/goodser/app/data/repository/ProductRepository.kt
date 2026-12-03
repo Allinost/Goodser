@@ -1,12 +1,16 @@
 package com.goodser.app.data.repository
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import com.goodser.app.data.api.RetrofitClient
 import com.goodser.app.data.model.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.ByteArrayOutputStream
 
 open class ProductRepository {
     open suspend fun loadProducts(inventoryId: String, page: Int = 1, pageSize: Int = 20): Result<PaginatedResp<Product>> = runCatching {
@@ -49,6 +53,21 @@ open class ProductRepository {
             ?: throw Exception("无法读取图片")
         val bytes = inputStream.readBytes().also { inputStream.close() }
         val name = "upload_${System.currentTimeMillis()}.jpg"
+        val requestBody = bytes.toRequestBody("image/jpeg".toMediaTypeOrNull())
+        val part = MultipartBody.Part.createFormData("image", name, requestBody)
+        val resp = RetrofitClient.callWithFailover { it.uploadImage(part) }
+        if (resp.code == 0 && resp.data != null) resp.data.url
+        else throw Exception(resp.message ?: "上传图片失败")
+    }
+
+    /** 入库点击提交时，把内存中的 Bitmap 直接上传，避免未入库的图片占用服务器空间。 */
+    suspend fun uploadBitmap(bitmap: Bitmap, name: String = "upload_${System.currentTimeMillis()}.jpg"): Result<String> = runCatching {
+        val bytes = withContext(Dispatchers.IO) {
+            ByteArrayOutputStream().use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out)
+                out.toByteArray()
+            }
+        }
         val requestBody = bytes.toRequestBody("image/jpeg".toMediaTypeOrNull())
         val part = MultipartBody.Part.createFormData("image", name, requestBody)
         val resp = RetrofitClient.callWithFailover { it.uploadImage(part) }

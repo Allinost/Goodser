@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -39,8 +41,12 @@ import com.goodser.app.data.repository.*
 import com.goodser.app.ui.SyncEventBus
 import com.goodser.app.ui.components.CompactDropdown
 import com.goodser.app.ui.components.CompactTextField
+import com.goodser.app.ui.components.decodeEditableBitmap
 import com.goodser.app.ui.theme.*
+import com.goodser.app.util.LocalImageStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val ZONES = listOf("A", "B", "C", "D", "E", "F", "G", "H")
 private val TAG_COLORS = listOf(
@@ -110,10 +116,43 @@ fun InboundBatchScreen(
                             onClick = {
                                 scope.launch {
                                     loading = true; error = null
-                                    repo.batch(InboundBatchReq(inventoryId = selectedInventoryId, items = items)).fold(
-                                        onSuccess = { loading = false; success = true },
-                                        onFailure = { loading = false; error = it.message }
-                                    )
+                                    try {
+                                        val localImages = items.map { it.localImages }
+                                        val uploadedItems = items.map { item ->
+                                            if (item.localImages.isEmpty()) item
+                                            else {
+                                                val urls = item.localImages.map { image ->
+                                                    productRepo.uploadBitmap(image.bitmap).getOrThrow()
+                                                }
+                                                item.copy(
+                                                    imageUrl = urls.firstOrNull(),
+                                                    images = urls.ifEmpty { null },
+                                                    localImages = emptyList()
+                                                )
+                                            }
+                                        }
+                                        items = uploadedItems
+                                        repo.batch(InboundBatchReq(inventoryId = selectedInventoryId, items = uploadedItems)).fold(
+                                            onSuccess = {
+                                                withContext(Dispatchers.IO) {
+                                                    uploadedItems.forEachIndexed { index, item ->
+                                                        val remote = item.images ?: listOfNotNull(item.imageUrl)
+                                                        localImages.getOrNull(index)
+                                                            ?.zip(remote)
+                                                            ?.forEach { (image, url) ->
+                                                                LocalImageStore.cacheBitmap(context, url, image.bitmap)
+                                                            }
+                                                    }
+                                                }
+                                                loading = false
+                                                success = true
+                                            },
+                                            onFailure = { loading = false; error = it.message }
+                                        )
+                                    } catch (e: Exception) {
+                                        loading = false
+                                        error = e.message
+                                    }
                                 }
                             },
                             enabled = !loading && selectedInventoryId.isNotBlank(),
@@ -189,7 +228,16 @@ private fun BatchItemRow(index: Int, item: InboundBatchItem, tags: List<GoodserT
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("$index.", fontWeight = FontWeight.Medium, fontSize = 13.sp, color = TextSecondary, modifier = Modifier.width(24.dp))
-            if (!item.imageUrl.isNullOrBlank()) {
+            val localImage = item.localImages.firstOrNull()
+            if (localImage != null) {
+                Image(
+                    bitmap = localImage.bitmap.asImageBitmap(),
+                    contentDescription = null,
+                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(6.dp)),
+                    contentScale = ContentScale.Crop
+                )
+                Spacer(Modifier.width(8.dp))
+            } else if (!item.imageUrl.isNullOrBlank()) {
                 AsyncImage(
                     model = item.imageUrl,
                     contentDescription = null,
@@ -240,13 +288,12 @@ private fun BatchAddForm(
     var quantity by remember { mutableStateOf("") }
     var storageLocation by remember { mutableStateOf("") }
     var remark by remember { mutableStateOf("") }
-    var imageUrls by remember { mutableStateOf<List<String>>(emptyList()) }
+    var images by remember { mutableStateOf<List<LocalImage>>(emptyList()) }
     var mainZone by remember { mutableStateOf("A") }
     var subZone by remember { mutableStateOf("A") }
     var statusCode by remember { mutableStateOf("A") }
     var selectedTagIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var formError by remember { mutableStateOf<String?>(null) }
-    var uploading by remember { mutableStateOf(false) }
     var showNewTagDialog by remember { mutableStateOf(false) }
 
     var mainZoneExpanded by remember { mutableStateOf(false) }
@@ -256,11 +303,9 @@ private fun BatchAddForm(
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         uri?.let {
             scope.launch {
-                uploading = true
-                productRepo.uploadImage(context, it).fold(
-                    onSuccess = { url -> imageUrls = imageUrls + url; uploading = false },
-                    onFailure = { e -> formError = e.message; uploading = false }
-                )
+                val bitmap = withContext(Dispatchers.IO) { decodeEditableBitmap(context, it) }
+                if (bitmap != null) images = images + LocalImage(bitmap = bitmap)
+                else formError = "无法读取图片"
             }
         }
     }
@@ -302,19 +347,24 @@ private fun BatchAddForm(
         Text("商品图片", fontWeight = FontWeight.Medium, fontSize = 13.sp, color = TextPrimary)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            imageUrls.forEachIndexed { idx, url ->
+            images.forEachIndexed { idx, image ->
                 Box(modifier = Modifier.size(80.dp)) {
-                    AsyncImage(model = url, contentDescription = null, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
-                    Box(modifier = Modifier.align(Alignment.TopEnd).size(20.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)).clickable { imageUrls = imageUrls.toMutableList().also { list -> if (idx < list.size) list.removeAt(idx) } }, contentAlignment = Alignment.Center) {
+                    Image(
+                        bitmap = image.bitmap.asImageBitmap(),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                    Box(modifier = Modifier.align(Alignment.TopEnd).size(20.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)).clickable { images = images.toMutableList().also { list -> if (idx < list.size) list.removeAt(idx) } }, contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Close, "移除", tint = Color.White, modifier = Modifier.size(14.dp))
                     }
                 }
             }
-            if (imageUrls.size < 9) {
-                Box(modifier = Modifier.size(80.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, Divider, RoundedCornerShape(8.dp)).clickable { if (!uploading) imagePicker.launch("image/*") }, contentAlignment = Alignment.Center) {
+            if (images.size < 9) {
+                Box(modifier = Modifier.size(80.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, Divider, RoundedCornerShape(8.dp)).clickable { imagePicker.launch("image/*") }, contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (uploading) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        else { Icon(Icons.Default.PhotoCamera, null, tint = TextSecondary, modifier = Modifier.size(24.dp)); Text("添加图片", fontSize = 10.sp, color = TextSecondary) }
+                        Icon(Icons.Default.PhotoCamera, null, tint = TextSecondary, modifier = Modifier.size(24.dp))
+                        Text("添加图片", fontSize = 10.sp, color = TextSecondary)
                     }
                 }
             }
@@ -388,11 +438,12 @@ private fun BatchAddForm(
                                 originalPrice = originalPrice.toDoubleOrNull(), marketPrice = marketPrice.toDoubleOrNull(),
                                 expectedPrice = expectedPrice.toDoubleOrNull(), remark = remark.ifBlank { null },
                                 storageLocation = storageLocation.ifBlank { null },
-                                imageUrl = imageUrls.firstOrNull(), images = imageUrls.ifEmpty { null }, tags = selectedTagIds.toList().ifEmpty { null }
+                                imageUrl = null, images = null, tags = selectedTagIds.toList().ifEmpty { null },
+                                localImages = images
                             ))
                             name = ""; originalPrice = ""; marketPrice = ""; expectedPrice = ""
                             quantity = ""; storageLocation = ""; remark = ""
-                            imageUrls = emptyList(); selectedTagIds = emptySet()
+                            images = emptyList(); selectedTagIds = emptySet()
                             mainZone = "A"; subZone = "A"; statusCode = "A"
                         },
                         onFailure = { formError = it.message }

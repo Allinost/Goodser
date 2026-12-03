@@ -2,9 +2,7 @@ package com.goodser.app.ui.inbound
 
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,6 +24,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -33,7 +32,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.goodser.app.data.model.*
 import com.goodser.app.data.repository.InboundRepository
 import com.goodser.app.data.repository.InventoryRepository
@@ -45,7 +43,11 @@ import com.goodser.app.ui.components.CompactDropdown
 import com.goodser.app.ui.components.CompactTextField
 import com.goodser.app.ui.components.rememberImageCaptureHandler
 import com.goodser.app.ui.theme.*
+import com.goodser.app.util.ImageCacheManager
+import com.goodser.app.util.LocalImageStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val ZONES = listOf("A", "B", "C", "D", "E", "F", "G", "H")
 
@@ -68,7 +70,7 @@ fun InboundSingleScreen(
     var inventories by remember { mutableStateOf<List<Inventory>>(emptyList()) }
     var selectedInventoryId by remember { mutableStateOf(currentInventoryId) }
     var name by remember { mutableStateOf("") }
-    var images by remember { mutableStateOf<List<String>>(emptyList()) }
+    var images by remember { mutableStateOf<List<LocalImage>>(emptyList()) }
     var mainZone by remember { mutableStateOf("A") }
     var subZone by remember { mutableStateOf("A") }
     var statusCode by remember { mutableStateOf("A") }
@@ -84,17 +86,9 @@ fun InboundSingleScreen(
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var success by remember { mutableStateOf(false) }
-    var imageUploading by remember { mutableStateOf(false) }
 
-    val imageCapture = rememberImageCaptureHandler { uri ->
-        scope.launch {
-            imageUploading = true
-            productRepo.uploadImage(context, uri).fold(
-                onSuccess = { url -> images = (images + url).distinct() },
-                onFailure = { error = it.message }
-            )
-            imageUploading = false
-        }
+    val imageCapture = rememberImageCaptureHandler { image ->
+        images = (images + image).distinctBy { it.id }
     }
 
     LaunchedEffect(Unit) {
@@ -149,9 +143,14 @@ fun InboundSingleScreen(
                         if (images.isNotEmpty()) Text("（${images.size}张，首图为主图）", fontSize = 12.sp, color = TextSecondary)
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            images.forEachIndexed { index, url ->
+                            images.forEachIndexed { index, image ->
                                 Box(modifier = Modifier.size(72.dp)) {
-                                    AsyncImage(model = url, contentDescription = null, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                                    Image(
+                                        bitmap = image.bitmap.asImageBitmap(),
+                                        contentDescription = null,
+                                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)),
+                                        contentScale = ContentScale.Crop
+                                    )
                                     IconButton(onClick = { images = images.toMutableList().also { list -> if (index < list.size) list.removeAt(index) } }, modifier = Modifier.align(Alignment.TopEnd).size(20.dp)) {
                                         Icon(Icons.Default.Close, "删除", tint = Error, modifier = Modifier.size(14.dp))
                                     }
@@ -162,7 +161,7 @@ fun InboundSingleScreen(
                                     modifier = Modifier.size(72.dp)
                                         .clip(RoundedCornerShape(8.dp))
                                         .border(1.dp, Outline, RoundedCornerShape(8.dp))
-                                        .clickable(enabled = !imageUploading) { imageCapture.takePhoto() },
+                                        .clickable { imageCapture.takePhoto() },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -174,12 +173,12 @@ fun InboundSingleScreen(
                                     modifier = Modifier.size(72.dp)
                                         .clip(RoundedCornerShape(8.dp))
                                         .border(1.dp, Outline, RoundedCornerShape(8.dp))
-                                        .clickable(enabled = !imageUploading) { imageCapture.pickGallery() },
+                                        .clickable { imageCapture.pickGallery() },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Icon(Icons.Default.PhotoLibrary, null, tint = TextSecondary, modifier = Modifier.size(22.dp))
-                                        Text(if (imageUploading) "上传中…" else "上传", fontSize = 10.sp, color = TextSecondary)
+                                        Text("相册", fontSize = 10.sp, color = TextSecondary)
                                     }
                                 }
                             }
@@ -275,6 +274,9 @@ fun InboundSingleScreen(
                                     val qty = quantity.toIntOrNull() ?: 0
                                     if (name.isBlank()) { error = "请输入商品名称"; loading = false; return@launch }
                                     if (qty <= 0) { error = "请输入有效数量"; loading = false; return@launch }
+                                    val remoteImages = images.map { image ->
+                                        productRepo.uploadBitmap(image.bitmap).getOrThrow()
+                                    }
                                     val seq = productRepo.allocateSeq(selectedInventoryId, mainZone, subZone).getOrNull() ?: 1
                                     inboundRepo.single(InboundSingleReq(
                                         inventoryId = selectedInventoryId, code = "----",
@@ -283,9 +285,17 @@ fun InboundSingleScreen(
                                         originalPrice = originalPrice.toDoubleOrNull(), marketPrice = marketPrice.toDoubleOrNull(),
                                         expectedPrice = expectedPrice.toDoubleOrNull(), remark = remark.ifBlank { null },
                                         storageLocation = storageLocation.ifBlank { null },
-                                        imageUrl = images.firstOrNull(), images = images.ifEmpty { null }, tags = selectedTagIds.ifEmpty { null }
+                                        imageUrl = remoteImages.firstOrNull(), images = remoteImages.ifEmpty { null }, tags = selectedTagIds.ifEmpty { null }
                                     )).fold(
-                                        onSuccess = { loading = false; success = true },
+                                        onSuccess = {
+                                            withContext(Dispatchers.IO) {
+                                                remoteImages.zip(images).forEach { (url, image) ->
+                                                    LocalImageStore.cacheBitmap(context, url, image.bitmap)
+                                                }
+                                            }
+                                            loading = false
+                                            success = true
+                                        },
                                         onFailure = { loading = false; error = it.message }
                                     )
                                 } catch (e: Exception) { loading = false; error = e.message }

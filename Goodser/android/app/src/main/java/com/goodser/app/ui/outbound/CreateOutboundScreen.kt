@@ -37,11 +37,14 @@ import com.goodser.app.data.repository.ProductRepository
 import com.goodser.app.data.repository.RecognitionRepository
 import com.goodser.app.ui.components.SearchBar
 import com.goodser.app.ui.components.CompactTextField
+import com.goodser.app.ui.components.bitmapToCacheFile
 import com.goodser.app.ui.components.rememberImageCaptureHandler
 import com.goodser.app.ui.SyncEventBus
 import com.goodser.app.ui.theme.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -87,7 +90,7 @@ fun CreateOutboundScreen(
 
     LaunchedEffect(state.created) { if (state.created) { SyncEventBus.notifyRefresh(); onBack() } }
 
-    val imageCapture = rememberImageCaptureHandler { uri ->
+    val imageCapture = rememberImageCaptureHandler { localImage ->
         if (selectedInventoryId.isBlank()) {
             recognizeError = "请先选择出库目录"
             return@rememberImageCaptureHandler
@@ -95,9 +98,12 @@ fun CreateOutboundScreen(
         scope.launch {
             recognizing = true
             recognizeError = null
+            var tempFile: File? = null
             try {
-                val file = uriToFile(context, uri)
-                var job = recognitionRepo.create(selectedInventoryId, file, "single").getOrThrow()
+                tempFile = withContext(Dispatchers.IO) {
+                    bitmapToCacheFile(context, localImage.bitmap, "goodser_recognize_")
+                } ?: throw Exception("无法保存图片")
+                var job = recognitionRepo.create(selectedInventoryId, tempFile, "single").getOrThrow()
                 var tries = 0
                 while (job.isRunning && tries < 30) {
                     delay(1000)
@@ -126,6 +132,7 @@ fun CreateOutboundScreen(
             } catch (e: Exception) {
                 recognizeError = e.message ?: "识别失败"
             } finally {
+                tempFile?.delete()
                 recognizing = false
             }
         }
@@ -587,12 +594,4 @@ fun CreateReserveScreen(
         onBack = onBack,
         isReserve = true
     )
-}
-
-private fun uriToFile(context: android.content.Context, uri: android.net.Uri): File {
-    val file = File.createTempFile("goodser_recognition_", ".jpg", context.cacheDir)
-    context.contentResolver.openInputStream(uri)?.use { input ->
-        file.outputStream().use { output -> input.copyTo(output) }
-    } ?: throw Exception("无法读取图片")
-    return file
 }
