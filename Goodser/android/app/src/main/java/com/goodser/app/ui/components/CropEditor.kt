@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -142,6 +143,9 @@ fun CropEditorDialog(
                         .onSizeChanged { canvasSize = it }
                 ) {
                     val matrix = previewMatrix(working, canvasSize, scale, rotation, offset)
+                    val currentMatrix by rememberUpdatedState(matrix)
+                    val currentQuad by rememberUpdatedState(quad)
+                    val currentFreeRect by rememberUpdatedState(freeRect)
                     ComposeCanvas(
                         modifier = Modifier
                             .fillMaxSize()
@@ -192,20 +196,22 @@ fun CropEditorDialog(
                                 drawRect(Color.White, rect.topLeft, rect.size, style = Stroke(2.dp.toPx()))
                             }
                             if (tab == EditTab.CROP && mode == CropMode.FREE) {
-                                val corners = listOf(rect.topLeft, rect.topRight, rect.bottomRight, rect.bottomLeft)
-                                corners.forEach { p ->
-                                    drawCircle(Color.White, 9.dp.toPx(), p)
-                                    drawCircle(Primary, 9.dp.toPx(), p, style = Stroke(2.dp.toPx()))
+                                val rectHandles = rectHandles(rect)
+                                rectHandles.forEachIndexed { index, p ->
+                                    val radius = if (index < 4) 9.dp.toPx() else 7.dp.toPx()
+                                    drawCircle(Color.White, radius, p)
+                                    drawCircle(Primary, radius, p, style = Stroke(2.dp.toPx()))
                                 }
                             }
                         }
 
                         if (tab == EditTab.CORRECT && correctionOn) {
-                            val points = quad.map { q ->
+                            val handles = quadHandles(quad).map { q ->
                                 val p = floatArrayOf(q.x * working.width, q.y * working.height)
                                 matrix.mapPoints(p)
                                 Offset(p[0], p[1])
                             }
+                            val points = handles.take(4)
                             val path = androidx.compose.ui.graphics.Path().apply {
                                 moveTo(points[0].x, points[0].y)
                                 lineTo(points[1].x, points[1].y)
@@ -214,33 +220,50 @@ fun CropEditorDialog(
                                 close()
                             }
                             drawPath(path, Color(0xFF69B1FF), style = Stroke(2.dp.toPx()))
-                            points.forEach { p ->
-                                drawCircle(Color.White, 12.dp.toPx(), p)
-                                drawCircle(Primary, 12.dp.toPx(), p, style = Stroke(3.dp.toPx()))
+                            handles.forEachIndexed { index, p ->
+                                val radius = if (index < 4) 12.dp.toPx() else 7.dp.toPx()
+                                drawCircle(Color.White, radius, p)
+                                drawCircle(Primary, radius, p, style = Stroke(3.dp.toPx()))
                             }
                         }
                     }
 
                     if (tab == EditTab.CORRECT && correctionOn) {
                         Box(
-                            Modifier.fillMaxSize().pointerInput(matrix, working) {
+                            Modifier.fillMaxSize().pointerInput(working, canvasSize) {
                                 detectDragGestures(
                                     onDragStart = { pos ->
-                                        val points = quad.map { q ->
+                                        val m = currentMatrix
+                                        val points = quadHandles(currentQuad).map { q ->
                                             val p = floatArrayOf(q.x * working.width, q.y * working.height)
-                                            matrix.mapPoints(p)
+                                            m.mapPoints(p)
                                             Offset(p[0], p[1])
                                         }
-                                        correcting = points.indexOfFirst { (it - pos).getDistance() < 90f }
+                                        correcting = points.indexOfFirst { (it - pos).getDistance() < 80f }
                                     },
                                     onDrag = { change, _ ->
-                                        if (correcting in 0..3) {
-                                            val inv = Matrix().apply { matrix.invert(this) }
+                                        if (correcting in 0..7) {
+                                            val m = currentMatrix
+                                            val inv = Matrix().apply { m.invert(this) }
                                             val p = floatArrayOf(change.position.x, change.position.y)
                                             inv.mapPoints(p)
-                                            val x = (p[0] / working.width).coerceIn(0f, 1f)
-                                            val y = (p[1] / working.height).coerceIn(0f, 1f)
-                                            quad = quad.toMutableList().also { it[correcting] = Offset(x, y) }
+                                            val newPoint = Offset(
+                                                (p[0] / working.width).coerceIn(0f, 1f),
+                                                (p[1] / working.height).coerceIn(0f, 1f)
+                                            )
+                                            val q = currentQuad.toMutableList()
+                                            if (correcting < 4) {
+                                                q[correcting] = newPoint
+                                            } else {
+                                                val pairs = listOf(0 to 1, 1 to 2, 2 to 3, 3 to 0)
+                                                val (a, b) = pairs[correcting - 4]
+                                                val mid = Offset((q[a].x + q[b].x) / 2f, (q[a].y + q[b].y) / 2f)
+                                                val dx = newPoint.x - mid.x
+                                                val dy = newPoint.y - mid.y
+                                                q[a] = Offset((q[a].x + dx).coerceIn(0f, 1f), (q[a].y + dy).coerceIn(0f, 1f))
+                                                q[b] = Offset((q[b].x + dx).coerceIn(0f, 1f), (q[b].y + dy).coerceIn(0f, 1f))
+                                            }
+                                            quad = q
                                         }
                                     },
                                     onDragEnd = { correcting = -1 },
@@ -252,32 +275,36 @@ fun CropEditorDialog(
 
                     if (tab == EditTab.CROP && mode == CropMode.FREE && cropRect != null) {
                         Box(
-                            Modifier.fillMaxSize().pointerInput(canvasSize, freeRect) {
+                            Modifier.fillMaxSize().pointerInput(canvasSize) {
                                 detectDragGestures(
                                     onDragStart = { pos ->
-                                        val rect = freeRect.toScreen(canvasSize)
-                                        val corners = listOf(rect.topLeft, rect.topRight, rect.bottomRight, rect.bottomLeft)
-                                        freeDragging = corners.indexOfFirst { (it - pos).getDistance() < 70f }
-                                        if (freeDragging == -1 && rect.contains(pos)) freeDragging = 4
+                                        val rect = currentFreeRect.toScreen(canvasSize)
+                                        val handles = rectHandles(rect)
+                                        freeDragging = handles.indexOfFirst { (it - pos).getDistance() < 80f }
+                                        if (freeDragging == -1 && rect.contains(pos)) freeDragging = 8
                                     },
                                     onDrag = { change, drag ->
                                         if (freeDragging == -1) return@detectDragGestures
-                                        if (freeDragging == 4) {
-                                            freeRect = freeRect.moveBy(
+                                        val r = currentFreeRect
+                                        if (freeDragging == 8) {
+                                            freeRect = r.moveBy(
                                                 drag.x / canvasSize.width,
                                                 drag.y / canvasSize.height
                                             )
                                         } else {
                                             val x = (change.position.x / canvasSize.width).coerceIn(0.02f, 0.98f)
                                             val y = (change.position.y / canvasSize.height).coerceIn(0.02f, 0.98f)
-                                            val r = freeRect
-                                            val next = when (freeDragging) {
-                                                0 -> Rect(x.coerceAtMost(r.right - 0.1f), y.coerceAtMost(r.bottom - 0.1f), r.right, r.bottom)
-                                                1 -> Rect(r.left, y.coerceAtMost(r.bottom - 0.1f), x.coerceAtLeast(r.left + 0.1f), r.bottom)
-                                                2 -> Rect(r.left, r.top, x.coerceAtLeast(r.left + 0.1f), y.coerceAtLeast(r.top + 0.1f))
-                                                else -> Rect(x.coerceAtMost(r.right - 0.1f), r.top, r.right, y.coerceAtLeast(r.top + 0.1f))
+                                            val minSize = 0.08f
+                                            freeRect = when (freeDragging) {
+                                                0 -> Rect(x.coerceAtMost(r.right - minSize), y.coerceAtMost(r.bottom - minSize), r.right, r.bottom)
+                                                1 -> Rect(r.left, y.coerceAtMost(r.bottom - minSize), x.coerceAtLeast(r.left + minSize), r.bottom)
+                                                2 -> Rect(r.left, r.top, x.coerceAtLeast(r.left + minSize), y.coerceAtLeast(r.top + minSize))
+                                                3 -> Rect(x.coerceAtMost(r.right - minSize), r.top, r.right, y.coerceAtLeast(r.top + minSize))
+                                                4 -> Rect(r.left, y.coerceAtMost(r.bottom - minSize), r.right, r.bottom)
+                                                5 -> Rect(r.left, r.top, x.coerceAtLeast(r.left + minSize), r.bottom)
+                                                6 -> Rect(r.left, r.top, r.right, y.coerceAtLeast(r.top + minSize))
+                                                else -> Rect(x.coerceAtMost(r.right - minSize), r.top, r.right, r.bottom)
                                             }
-                                            freeRect = next
                                         }
                                         cropRect = freeRect
                                     },
@@ -341,15 +368,36 @@ private fun Panel(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                CropMode.entries.forEach { item ->
-                    val selected = mode == item
+                val displayModes = listOf(
+                    CropMode.NONE, CropMode.R1_1, CropMode.R2_3,
+                    CropMode.R9_16, CropMode.CIRCLE, CropMode.ELLIPSE, CropMode.FREE
+                )
+                displayModes.forEach { item ->
+                    val toggled = when {
+                        item == CropMode.R2_3 && mode == CropMode.R3_2 -> true
+                        item == CropMode.R9_16 && mode == CropMode.R16_9 -> true
+                        else -> mode == item
+                    }
+                    val label = when {
+                        item == CropMode.R2_3 && mode == CropMode.R3_2 -> "3:2"
+                        item == CropMode.R9_16 && mode == CropMode.R16_9 -> "16:9"
+                        else -> item.label
+                    }
                     Text(
-                        item.label,
-                        color = if (selected) Color.White else Color(0xFFB7BDC7),
+                        label,
+                        color = if (toggled) Color.White else Color(0xFFB7BDC7),
                         fontSize = 13.sp,
                         modifier = Modifier
-                            .background(if (selected) Primary else Color(0xFF272B33), RoundedCornerShape(15.dp))
-                            .clickable { onMode(item) }
+                            .background(if (toggled) Primary else Color(0xFF272B33), RoundedCornerShape(15.dp))
+                            .clickable {
+                                when {
+                                    item == CropMode.R2_3 && toggled ->
+                                        onMode(if (mode == CropMode.R2_3) CropMode.R3_2 else CropMode.R2_3)
+                                    item == CropMode.R9_16 && toggled ->
+                                        onMode(if (mode == CropMode.R9_16) CropMode.R16_9 else CropMode.R9_16)
+                                    else -> onMode(item)
+                                }
+                            }
                             .padding(horizontal = 11.dp, vertical = 6.dp)
                     )
                 }
@@ -409,6 +457,25 @@ private fun fixedCropRect(ratio: Float, size: IntSize): Rect {
     val left = (size.width - w) / 2f / size.width
     val top = (size.height - h) / 2f / size.height
     return Rect(left, top, left + w / size.width, top + h / size.height)
+}
+
+private fun rectHandles(rect: Rect): List<Offset> {
+    val cx = (rect.left + rect.right) / 2f
+    val cy = (rect.top + rect.bottom) / 2f
+    return listOf(
+        rect.topLeft, rect.topRight, rect.bottomRight, rect.bottomLeft,
+        Offset(cx, rect.top), Offset(rect.right, cy), Offset(cx, rect.bottom), Offset(rect.left, cy)
+    )
+}
+
+private fun quadHandles(quad: List<Offset>): List<Offset> {
+    val mids = listOf(
+        Offset((quad[0].x + quad[1].x) / 2f, (quad[0].y + quad[1].y) / 2f),
+        Offset((quad[1].x + quad[2].x) / 2f, (quad[1].y + quad[2].y) / 2f),
+        Offset((quad[2].x + quad[3].x) / 2f, (quad[2].y + quad[3].y) / 2f),
+        Offset((quad[3].x + quad[0].x) / 2f, (quad[3].y + quad[0].y) / 2f)
+    )
+    return quad + mids
 }
 
 private fun Rect.toScreen(size: IntSize): Rect =
