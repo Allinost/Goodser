@@ -21,6 +21,10 @@ data class Product(
     @SerializedName("image_url") val imageUrl: String? = null,
     @SerializedName("images") val images: List<String>? = null,
     @SerializedName("tags") val tags: List<String>? = null,
+    @SerializedName("series_id") val seriesId: String? = null,
+    @SerializedName("set_type_id") val setTypeId: String? = null,
+    @SerializedName("product_type_id") val productTypeId: String? = null,
+    @SerializedName("character_ids") val characterIds: List<String>? = null,
     @SerializedName("created_at") val createdAt: String = "",
     @SerializedName("updated_at") val updatedAt: String = ""
 )
@@ -41,7 +45,11 @@ data class CreateProductReq(
     @SerializedName("storage_location") val storageLocation: String? = null,
     @SerializedName("image_url") val imageUrl: String? = null,
     @SerializedName("images") val images: List<String>? = null,
-    @SerializedName("tags") val tags: List<String>? = null
+    @SerializedName("tags") val tags: List<String>? = null,
+    @SerializedName("series_id") val seriesId: String? = null,
+    @SerializedName("set_type_id") val setTypeId: String? = null,
+    @SerializedName("product_type_id") val productTypeId: String? = null,
+    @SerializedName("character_ids") val characterIds: List<String>? = null
 )
 
 data class UpdateProductReq(
@@ -61,7 +69,11 @@ data class UpdateProductReq(
     @SerializedName("storage_location") val storageLocation: String? = null,
     @SerializedName("image_url") val imageUrl: String? = null,
     @SerializedName("images") val images: List<String>? = null,
-    @SerializedName("tags") val tags: List<String>? = null
+    @SerializedName("tags") val tags: List<String>? = null,
+    @SerializedName("series_id") val seriesId: String? = null,
+    @SerializedName("set_type_id") val setTypeId: String? = null,
+    @SerializedName("product_type_id") val productTypeId: String? = null,
+    @SerializedName("character_ids") val characterIds: List<String>? = null
 )
 
 data class AllocateSeqReq(

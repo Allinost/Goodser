@@ -164,6 +164,25 @@ class InventoryListViewModel : ViewModel() {
         }
     }
 
+    fun deleteProducts(ids: List<String>, onResult: (deleted: Int, error: String?) -> Unit) {
+        if (ids.isEmpty()) {
+            onResult(0, null)
+            return
+        }
+        viewModelScope.launch {
+            var deleted = 0
+            var lastError: String? = null
+            for (id in ids) {
+                productRepo.delete(id).fold(
+                    onSuccess = { deleted++ },
+                    onFailure = { lastError = it.message }
+                )
+            }
+            search()
+            onResult(deleted, lastError)
+        }
+    }
+
     fun deleteInventory(id: String) {
         viewModelScope.launch {
             inventoryRepo.delete(id).fold(

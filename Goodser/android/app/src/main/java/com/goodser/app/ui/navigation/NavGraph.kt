@@ -23,6 +23,7 @@ import com.goodser.app.ui.inventory.InventoryListScreen
 import com.goodser.app.ui.inventory.ProductDetailScreen
 import com.goodser.app.ui.inventory.ProductEditScreen
 import com.goodser.app.ui.outbound.*
+import com.goodser.app.ui.returns.ReturnsScreen
 import com.goodser.app.ui.scan.RecognitionReviewScreen
 import com.goodser.app.ui.scan.ScanScreen
 import com.goodser.app.ui.settings.*
@@ -251,6 +252,13 @@ fun GoodserNavGraph() {
                     onBack = { navController.popBackStack() }
                 )
             }
+            composable(Screen.Returns.route) {
+                ReturnsScreen(
+                    inventoryId = appState.currentInventory?.id ?: "",
+                    inventoryName = appState.currentInventory?.name ?: "",
+                    onBack = { navController.popBackStack() }
+                )
+            }
             composable(
                 Screen.ProductDetail.route,
                 arguments = listOf(navArgument("productId") { type = NavType.StringType })
@@ -374,6 +382,8 @@ fun GoodserNavGraph() {
                     onStatusCodes = { navController.navigate(Screen.StatusCodes.route) },
                     onServerConfig = { navController.navigate(Screen.ServerConfig.route) },
                     onStats = { navController.navigate(Screen.Stats.route) },
+                    onReturns = { navController.navigate(Screen.Returns.route) },
+                    onDictionaries = { navController.navigate(Screen.Dictionaries.route) },
                     onLogout = {
                         navController.navigate(Screen.Login.route) {
                             popUpTo(0) { inclusive = true }
@@ -386,6 +396,9 @@ fun GoodserNavGraph() {
             }
             composable(Screen.StatusCodes.route) {
                 StatusCodeScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Screen.Dictionaries.route) {
+                DictionaryScreen(onBack = { navController.popBackStack() })
             }
             composable(Screen.ServerConfig.route) {
                 ServerConfigScreen(onBack = { navController.popBackStack() })

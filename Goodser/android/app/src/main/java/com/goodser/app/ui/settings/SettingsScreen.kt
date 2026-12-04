@@ -42,6 +42,8 @@ fun SettingsScreen(
     onStatusCodes: () -> Unit,
     onServerConfig: () -> Unit,
     onStats: () -> Unit = {},
+    onReturns: () -> Unit = {},
+    onDictionaries: () -> Unit = {},
     onLogout: () -> Unit
 ) {
     val context = LocalContext.current
@@ -146,8 +148,10 @@ fun SettingsScreen(
             }
             SettingsItem("标签管理", onClick = onTags)
             SettingsItem("状态编码管理", onClick = onStatusCodes)
+            SettingsItem("字典管理", subtitle = "系列、角色、套装与商品类型", onClick = onDictionaries)
             SettingsItem("服务器配置", onClick = onServerConfig)
             SettingsItem("统计", subtitle = "库存、订单与系列分布", onClick = onStats)
+            SettingsItem("退货单", subtitle = "查看、确认或取消退货", onClick = onReturns)
             SettingsItem("外观模式", subtitle = themeMode.label, onClick = { showThemeDialog = true })
             SettingsItem(
                 "图片缓存",

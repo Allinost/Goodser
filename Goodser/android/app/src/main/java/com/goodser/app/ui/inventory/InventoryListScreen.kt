@@ -1,5 +1,6 @@
 package com.goodser.app.ui.inventory
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 
 import androidx.compose.foundation.background
@@ -14,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
@@ -25,6 +27,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,6 +64,10 @@ fun InventoryListScreen(
     var sortBy by remember { mutableStateOf<String?>(null) }
     var sortOrder by remember { mutableStateOf<String?>(null) }
     var pullRefreshKey by remember { mutableIntStateOf(0) }
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var showBatchDelete by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val listState = rememberLazyListState()
 
     LaunchedEffect(Unit) {
@@ -122,6 +129,15 @@ fun InventoryListScreen(
                         }
                         DropdownMenu(expanded = showInventoryMenu, onDismissRequest = { showInventoryMenu = false }) {
                             DropdownMenuItem(
+                                text = { Text("批量选择") },
+                                leadingIcon = { Icon(Icons.Default.Check, null, modifier = Modifier.size(18.dp)) },
+                                onClick = {
+                                    showInventoryMenu = false
+                                    selectionMode = true
+                                    selectedIds = emptySet()
+                                }
+                            )
+                            DropdownMenuItem(
                                 text = { Text("重命名目录") },
                                 leadingIcon = { Icon(Icons.Default.Edit, null, modifier = Modifier.size(18.dp)) },
                                 onClick = { showInventoryMenu = false; showRenameDialog = true }
@@ -167,6 +183,40 @@ fun InventoryListScreen(
                 onSearch = { viewModel.search() }
             )
             Spacer(Modifier.height(8.dp))
+
+            if (selectionMode) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Primary.copy(alpha = 0.08f)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "已选 ${selectedIds.size} 项",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Primary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        val visibleIds = state.products.map { it.id }.toSet()
+                        val allSelected = visibleIds.isNotEmpty() && selectedIds.containsAll(visibleIds)
+                        TextButton(onClick = {
+                            selectedIds = if (allSelected) emptySet() else selectedIds + visibleIds
+                        }) { Text(if (allSelected) "取消全选" else "全选", fontSize = 12.sp) }
+                        TextButton(
+                            onClick = { if (selectedIds.isNotEmpty()) showBatchDelete = true },
+                            enabled = selectedIds.isNotEmpty()
+                        ) { Text("删除", fontSize = 12.sp, color = Error) }
+                        TextButton(onClick = {
+                            selectionMode = false
+                            selectedIds = emptySet()
+                        }) { Text("退出", fontSize = 12.sp) }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -257,7 +307,22 @@ fun InventoryListScreen(
                     contentPadding = PaddingValues(vertical = 8.dp)
                 ) {
                     items(state.products, key = { it.id }) { product ->
-                        ProductCard(product = product, onClick = { onProductClick(product.id) })
+                        ProductCard(
+                        product = product,
+                        onClick = {
+                            if (selectionMode) {
+                                selectedIds = if (selectedIds.contains(product.id)) {
+                                    selectedIds - product.id
+                                } else {
+                                    selectedIds + product.id
+                                }
+                            } else {
+                                onProductClick(product.id)
+                            }
+                        },
+                        selectionMode = selectionMode,
+                        selected = selectedIds.contains(product.id)
+                    )
                     }
                     if (state.hasMore) {
                         item {
@@ -343,6 +408,30 @@ fun InventoryListScreen(
             confirmText = "删除",
             onConfirm = { appViewModel.deleteInventory(currentInv.id); showDeleteConfirm = false },
             onDismiss = { showDeleteConfirm = false },
+            isDestructive = true
+        )
+    }
+
+    if (showBatchDelete) {
+        val count = selectedIds.size
+        ConfirmDialog(
+            title = "批量删除商品",
+            message = "确定删除选中的 $count 件商品？此操作不可恢复。",
+            confirmText = "删除",
+            onConfirm = {
+                showBatchDelete = false
+                viewModel.deleteProducts(selectedIds.toList()) { deleted, error ->
+                    selectionMode = false
+                    selectedIds = emptySet()
+                    val message = if (error == null) {
+                        "已删除 $deleted 件商品"
+                    } else {
+                        "已删除 $deleted 件，部分失败：$error"
+                    }
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                }
+            },
+            onDismiss = { showBatchDelete = false },
             isDestructive = true
         )
     }

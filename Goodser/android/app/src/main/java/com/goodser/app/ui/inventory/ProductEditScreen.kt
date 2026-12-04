@@ -55,6 +55,7 @@ fun ProductEditScreen(
     val tagRepo = remember { TagRepository() }
     val statusCodeRepo = remember { StatusCodeRepository() }
     val inboundRepo = remember { InboundRepository() }
+    val dictionaryRepo = remember { DictionaryRepository() }
 
     var name by remember { mutableStateOf("") }
     var originalPrice by remember { mutableStateOf("") }
@@ -72,6 +73,14 @@ fun ProductEditScreen(
     var availableSubZones by remember { mutableStateOf<List<String>>(emptyList()) }
     var statusCodes by remember { mutableStateOf<List<StatusCode>>(emptyList()) }
     var allTags by remember { mutableStateOf<List<GoodserTag>>(emptyList()) }
+    var seriesOptions by remember { mutableStateOf<List<Dictionary>>(emptyList()) }
+    var characterOptions by remember { mutableStateOf<List<Dictionary>>(emptyList()) }
+    var setTypeOptions by remember { mutableStateOf<List<Dictionary>>(emptyList()) }
+    var productTypeOptions by remember { mutableStateOf<List<Dictionary>>(emptyList()) }
+    var selectedSeriesId by remember { mutableStateOf("") }
+    var selectedCharacterIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedSetTypeId by remember { mutableStateOf("") }
+    var selectedProductTypeId by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -101,6 +110,10 @@ fun ProductEditScreen(
     LaunchedEffect(currentInventoryId) {
         tagRepo.loadTags().fold(onSuccess = { allTags = it }, onFailure = {})
         statusCodeRepo.loadStatusCodes().fold(onSuccess = { statusCodes = it }, onFailure = {})
+        dictionaryRepo.load("series").onSuccess { seriesOptions = it }
+        dictionaryRepo.load("character").onSuccess { characterOptions = it }
+        dictionaryRepo.load("set_type").onSuccess { setTypeOptions = it }
+        dictionaryRepo.load("product_type").onSuccess { productTypeOptions = it }
         productRepo.queryProducts(QueryProductsReq(inventoryId = currentInventoryId, pageSize = 200)).fold(
             onSuccess = { products ->
                 availableZones = products.map { it.mainZone }.distinct().sorted()
@@ -128,6 +141,10 @@ fun ProductEditScreen(
                         statusCode = p.statusCode
                         imageUrls = (p.images ?: p.imageUrl?.let { listOf(it) } ?: emptyList())
                         selectedTagIds = (p.tags ?: emptyList()).toSet()
+                        selectedSeriesId = p.seriesId.orEmpty()
+                        selectedCharacterIds = (p.characterIds ?: emptyList()).toSet()
+                        selectedSetTypeId = p.setTypeId.orEmpty()
+                        selectedProductTypeId = p.productTypeId.orEmpty()
                     }
                     loading = false
                 },
@@ -357,6 +374,67 @@ Spacer(Modifier.height(10.dp))
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
+                        Text("分类", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = OnBackground)
+                        Spacer(Modifier.height(8.dp))
+                        CompactDropdown(
+                            "系列",
+                            seriesOptions.firstOrNull { it.id == selectedSeriesId }?.name ?: "无",
+                            listOf("" to "无") + seriesOptions.map { it.id to it.name },
+                            { selectedSeriesId = it },
+                            Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        CompactDropdown(
+                            "套装类型",
+                            setTypeOptions.firstOrNull { it.id == selectedSetTypeId }?.name ?: "无",
+                            listOf("" to "无") + setTypeOptions.map { it.id to it.name },
+                            { selectedSetTypeId = it },
+                            Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        CompactDropdown(
+                            "商品类型",
+                            productTypeOptions.firstOrNull { it.id == selectedProductTypeId }?.name ?: "无",
+                            listOf("" to "无") + productTypeOptions.map { it.id to it.name },
+                            { selectedProductTypeId = it },
+                            Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text("角色", fontSize = 13.sp, color = TextSecondary)
+                        if (characterOptions.isEmpty()) {
+                            Text("暂无角色字典", fontSize = 12.sp, color = TextSecondary)
+                        } else {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                characterOptions.forEach { character ->
+                                    val selected = character.id in selectedCharacterIds
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = {
+                                            selectedCharacterIds = if (selected) {
+                                                selectedCharacterIds - character.id
+                                            } else {
+                                                selectedCharacterIds + character.id
+                                            }
+                                        },
+                                        label = { Text(character.name, fontSize = 12.sp) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = Surface),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("标签", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = OnBackground, modifier = Modifier.weight(1f))
                             TextButton(onClick = { showNewTagDialog = true; newTagName = ""; newTagColor = "#1890ff" }) {
@@ -440,7 +518,11 @@ Spacer(Modifier.height(10.dp))
                                         subZone = subZone,
                                         imageUrl = imageUrls.firstOrNull(),
                                         images = imageUrls.ifEmpty { null },
-                                        tags = tags
+                                        tags = tags,
+                                        seriesId = selectedSeriesId.ifBlank { null },
+                                        setTypeId = selectedSetTypeId.ifBlank { null },
+                                        productTypeId = selectedProductTypeId.ifBlank { null },
+                                        characterIds = selectedCharacterIds.toList().ifEmpty { null }
                                     )
                                 ).fold(
                                     onSuccess = { saving = false; SyncEventBus.notifyRefresh(); onBack() },
@@ -466,7 +548,11 @@ Spacer(Modifier.height(10.dp))
                                                 storageLocation = storageLocation.ifBlank { null },
                                                 imageUrl = imageUrls.firstOrNull(),
                                                 images = imageUrls.ifEmpty { null },
-                                                tags = tags
+                                                tags = tags,
+                                                seriesId = selectedSeriesId.ifBlank { null },
+                                                setTypeId = selectedSetTypeId.ifBlank { null },
+                                                productTypeId = selectedProductTypeId.ifBlank { null },
+                                                characterIds = selectedCharacterIds.toList().ifEmpty { null }
                                             )
                                         ).fold(
                                             onSuccess = { saving = false; SyncEventBus.notifyRefresh(); onBack() },

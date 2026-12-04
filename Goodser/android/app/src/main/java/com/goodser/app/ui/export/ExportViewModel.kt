@@ -37,7 +37,10 @@ data class ExportUiState(
     val jobStatus: String? = null,
     val resultUrl: String? = null,
     val error: String? = null,
-    val query: String = ""
+    val query: String = "",
+    val history: List<ExportJob> = emptyList(),
+    val historyLoading: Boolean = false,
+    val historyError: String? = null
 ) {
     val selectedRows: List<ExportRow> get() = rows.filter { it.selected }
     val selectedCount: Int get() = selectedRows.size
@@ -216,6 +219,31 @@ class ExportViewModel @JvmOverloads constructor(
             resultUrl = job.resultUrl,
             error = if (job.status == "failed") job.error ?: "导出失败" else if (!job.isFinished) "导出超时，请稍后在导出历史中查看" else null
         )
+    }
+
+    fun loadHistory() {
+        val inventoryId = _state.value.inventoryId
+        if (inventoryId.isBlank() || _state.value.historyLoading) return
+        _state.value = _state.value.copy(historyLoading = true, historyError = null)
+        viewModelScope.launch {
+            exportRepo.history(inventoryId).fold(
+                onSuccess = {
+                    _state.value = _state.value.copy(history = it, historyLoading = false)
+                },
+                onFailure = {
+                    _state.value = _state.value.copy(
+                        historyLoading = false,
+                        historyError = it.message ?: "加载导出历史失败"
+                    )
+                }
+            )
+        }
+    }
+
+    fun clearHistoryError() {
+        if (_state.value.historyError != null) {
+            _state.value = _state.value.copy(historyError = null)
+        }
     }
 
     fun clearResult() {

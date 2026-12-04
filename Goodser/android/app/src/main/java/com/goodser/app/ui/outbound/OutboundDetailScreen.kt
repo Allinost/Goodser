@@ -31,6 +31,7 @@ import com.goodser.app.ui.components.OrderStatusTag
 import com.goodser.app.ui.components.PullRefreshBox
 import com.goodser.app.ui.components.formatDateTime
 import com.goodser.app.ui.components.TypeTag
+import com.goodser.app.ui.returns.CreateReturnDialog
 import com.goodser.app.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -47,6 +48,7 @@ fun OutboundDetailScreen(
     var showConfirm by remember { mutableStateOf(false) }
     var showCancel by remember { mutableStateOf(false) }
     var showConvert by remember { mutableStateOf(false) }
+    var showReturn by remember { mutableStateOf(false) }
     val repo = remember { OrderRepository() }
     val invRepo = remember { InventoryRepository() }
     var loading by remember { mutableStateOf(true) }
@@ -255,6 +257,19 @@ fun OutboundDetailScreen(
                             }
                         }
                     }
+                } else if (order.type == "outbound" &&
+                    order.status in listOf("confirmed", "partially_returned", "returned")
+                ) {
+                    Surface(shadowElevation = 8.dp, color = Surface) {
+                        OutlinedButton(
+                            onClick = { showReturn = true },
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Primary)
+                        ) {
+                            Text("发起退货")
+                        }
+                    }
                 }
             }
         }
@@ -287,6 +302,17 @@ fun OutboundDetailScreen(
             message = "将预留单「${order.orderNo}」转为出库单？所有预留商品将转为正式出库。",
             onConfirm = { viewModel.reserveToOutbound(order.id); showConvert = false },
             onDismiss = { showConvert = false }
+        )
+    }
+    if (showReturn && order != null) {
+        CreateReturnDialog(
+            order = order,
+            inventoryId = inventoryId.ifBlank { order.inventoryId },
+            onDismiss = { showReturn = false },
+            onCreated = {
+                showReturn = false
+                SyncEventBus.notifyRefresh()
+            }
         )
     }
 }

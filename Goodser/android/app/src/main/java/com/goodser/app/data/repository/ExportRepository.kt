@@ -23,4 +23,10 @@ open class ExportRepository {
         if (resp.code == 0 && resp.data != null) resp.data
         else throw Exception(resp.message ?: "查询导出任务失败")
     }
+
+    open suspend fun history(inventoryId: String, limit: Int = 50): Result<List<ExportJob>> = runCatching {
+        val resp = RetrofitClient.callWithFailover { it.listExports(inventoryId, limit) }
+        if (resp.code == 0 && resp.data != null) resp.data
+        else throw Exception(resp.message ?: "加载导出历史失败")
+    }
 }

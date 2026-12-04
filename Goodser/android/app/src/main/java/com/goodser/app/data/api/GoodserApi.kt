@@ -4,9 +4,11 @@ import com.goodser.app.data.model.*
 import com.goodser.app.data.model.GoodserTag
 import okhttp3.MultipartBody
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -84,6 +86,51 @@ interface GoodserApi {
 
     @POST("zzz-goodser/legacy/reserveToOutbound")
     suspend fun reserveToOutbound(@Body req: ReserveToOutboundReq): ApiResponse<OutboundOrder>
+
+    // Returns
+    @GET("zzz-goodser/inventories/{inventoryId}/returns")
+    suspend fun listReturns(
+        @Path("inventoryId") inventoryId: String,
+        @Query("outbound_order_id") outboundOrderId: String? = null
+    ): ApiResponse<List<ReturnOrder>>
+
+    @POST("zzz-goodser/inventories/{inventoryId}/outbound-orders/{outboundOrderId}/returns")
+    suspend fun createReturn(
+        @Path("inventoryId") inventoryId: String,
+        @Path("outboundOrderId") outboundOrderId: String,
+        @Body req: CreateReturnReq
+    ): ApiResponse<ReturnOrder>
+
+    @POST("zzz-goodser/inventories/{inventoryId}/returns/{returnId}/confirm")
+    suspend fun confirmReturn(
+        @Path("inventoryId") inventoryId: String,
+        @Path("returnId") returnId: String
+    ): ApiResponse<ReturnOrder>
+
+    @POST("zzz-goodser/inventories/{inventoryId}/returns/{returnId}/cancel")
+    suspend fun cancelReturn(
+        @Path("inventoryId") inventoryId: String,
+        @Path("returnId") returnId: String
+    ): ApiResponse<ReturnOrder>
+
+    // Dictionaries
+    @GET("zzz-goodser/settings/dictionaries")
+    suspend fun listDictionaries(
+        @Query("kind") kind: String? = null,
+        @Query("enabled") enabled: Boolean? = null
+    ): ApiResponse<ItemsResp<Dictionary>>
+
+    @POST("zzz-goodser/settings/dictionaries")
+    suspend fun createDictionary(@Body req: CreateDictionaryReq): ApiResponse<Dictionary>
+
+    @PUT("zzz-goodser/settings/dictionaries/{id}")
+    suspend fun updateDictionary(
+        @Path("id") id: String,
+        @Body req: UpdateDictionaryReq
+    ): ApiResponse<Dictionary>
+
+    @DELETE("zzz-goodser/settings/dictionaries/{id}")
+    suspend fun deleteDictionary(@Path("id") id: String): ApiResponse<Any>
 
     // Tags
     @POST("zzz-goodser/legacy/loadTags")

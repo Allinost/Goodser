@@ -30,6 +30,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     object OutboundDetail : Screen("outbound_detail/{orderId}", "出库单详情") {
         fun createRoute(orderId: String) = "outbound_detail/$orderId"
     }
+    object Returns : Screen("returns", "退货单")
     object CreateOutbound : Screen("create_outbound", "新建出库单")
     object CreateReserve : Screen("create_reserve", "新建预留单")
     object Inbound : Screen("inbound", "入库", Icons.AutoMirrored.Filled.Assignment)
@@ -40,6 +41,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     object Settings : Screen("settings", "设置", Icons.Filled.Settings)
     object Tags : Screen("tags", "标签管理")
     object StatusCodes : Screen("status_codes", "状态编码管理")
+    object Dictionaries : Screen("dictionaries", "字典管理")
     object ServerConfig : Screen("server_config", "服务器配置")
     object Scan : Screen("scan", "拍照识别")
     object RecognitionReview : Screen("recognition_review/{jobId}", "识别复核") {

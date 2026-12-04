@@ -30,7 +30,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.goodser.app.data.model.ExportJob
 import com.goodser.app.ui.components.NetworkImage
+import com.goodser.app.ui.components.formatDateTime
 import com.goodser.app.ui.theme.*
 
 @Composable
@@ -42,6 +44,7 @@ fun ExportScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
+    var showHistory by remember { mutableStateOf(false) }
     LaunchedEffect(inventoryId) { viewModel.load(inventoryId) }
 
     Column(
@@ -67,6 +70,12 @@ fun ExportScreen(
                     fontSize = 12.sp,
                     color = TextSecondary
                 )
+            }
+            TextButton(onClick = {
+                showHistory = true
+                viewModel.loadHistory()
+            }) {
+                Text("历史", fontSize = 13.sp)
             }
             if (state.loading || state.submitting) {
                 CircularProgressIndicator(
@@ -244,6 +253,115 @@ fun ExportScreen(
             onSave = { downloadToPhone(context, resultUrl) },
             onDismiss = { viewModel.clearResult() }
         )
+    }
+
+    if (showHistory) {
+        ExportHistoryDialog(
+            state = state,
+            onRetry = { viewModel.loadHistory() },
+            onOpen = { url -> openUrl(context, url) },
+            onSave = { url -> downloadToPhone(context, url) },
+            onDismiss = {
+                showHistory = false
+                viewModel.clearHistoryError()
+            }
+        )
+    }
+}
+
+@Composable
+private fun ExportHistoryDialog(
+    state: ExportUiState,
+    onRetry: () -> Unit,
+    onOpen: (String) -> Unit,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("导出历史", fontWeight = FontWeight.SemiBold) },
+        text = {
+            Column(Modifier.heightIn(max = 520.dp)) {
+                when {
+                    state.historyLoading -> Box(
+                        Modifier.fillMaxWidth().height(120.dp),
+                        contentAlignment = Alignment.Center
+                    ) { CircularProgressIndicator(color = Primary) }
+
+                    state.historyError != null -> Column {
+                        Text(state.historyError, color = Error, fontSize = 13.sp)
+                        Spacer(Modifier.height(8.dp))
+                        TextButton(onClick = onRetry) { Text("重试") }
+                    }
+
+                    state.history.isEmpty() -> Box(
+                        Modifier.fillMaxWidth().height(120.dp),
+                        contentAlignment = Alignment.Center
+                    ) { Text("暂无导出记录", fontSize = 13.sp, color = TextSecondary) }
+
+                    else -> LazyColumn(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(state.history, key = { it.id }) { job ->
+                            ExportHistoryRow(job, onOpen, onSave)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("关闭") }
+        },
+        shape = RoundedCornerShape(12.dp)
+    )
+}
+
+@Composable
+private fun ExportHistoryRow(
+    job: ExportJob,
+    onOpen: (String) -> Unit,
+    onSave: (String) -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(10.dp),
+        colors = CardDefaults.cardColors(containerColor = SurfaceVariant)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    when (job.status) {
+                        "succeeded" -> "已完成"
+                        "failed" -> "失败"
+                        "processing" -> "生成中"
+                        else -> "等待中"
+                    },
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = when (job.status) {
+                        "succeeded" -> Success
+                        "failed" -> Error
+                        else -> Warning
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                Text("${job.itemCount} 款", fontSize = 11.sp, color = TextSecondary)
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(formatDateTime(job.createdAt), fontSize = 11.sp, color = TextSecondary)
+            if (!job.error.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(job.error, fontSize = 11.sp, color = Error, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            val url = job.resultUrl
+            if (!url.isNullOrBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { onOpen(url) }) { Text("打开", fontSize = 12.sp) }
+                    TextButton(onClick = { onSave(url) }) { Text("保存到手机", fontSize = 12.sp) }
+                }
+            }
+        }
     }
 }
 

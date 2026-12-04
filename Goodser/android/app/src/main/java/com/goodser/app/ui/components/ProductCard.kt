@@ -3,6 +3,7 @@ package com.goodser.app.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,9 +22,15 @@ import com.goodser.app.ui.theme.*
 fun ProductCard(
     product: Product,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    selectionMode: Boolean = false,
+    selected: Boolean = false
 ) {
-    Column(modifier = modifier.fillMaxWidth().background(Surface)) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(if (selected) Primary.copy(alpha = 0.08f) else Surface)
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -31,6 +38,10 @@ fun ProductCard(
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (selectionMode) {
+                Checkbox(checked = selected, onCheckedChange = { onClick() })
+                Spacer(Modifier.width(4.dp))
+            }
             NetworkImage(
                 url = product.imageUrl?.ifBlank { null } ?: product.images?.firstOrNull(),
                 contentDescription = null,

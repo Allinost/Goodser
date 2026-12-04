@@ -54,9 +54,14 @@ data class ExportJob(
     @SerializedName("id") val id: String = "",
     @SerializedName("inventory_id") val inventoryId: String = "",
     @SerializedName("status") val status: String = "pending",
+    @SerializedName("request") val request: ExportRequest? = null,
     @SerializedName("result_url") val resultUrl: String? = null,
-    @SerializedName("error") val error: String? = null
+    @SerializedName("error") val error: String? = null,
+    @SerializedName("created_at") val createdAt: String = "",
+    @SerializedName("finished_at") val finishedAt: String? = null,
+    @SerializedName("expires_at") val expiresAt: String? = null
 ) {
     val isRunning: Boolean get() = status == "pending" || status == "processing"
     val isFinished: Boolean get() = status == "succeeded" || status == "failed"
+    val itemCount: Int get() = request?.items?.size ?: 0
 }
