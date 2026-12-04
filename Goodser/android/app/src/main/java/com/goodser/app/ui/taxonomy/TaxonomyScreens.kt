@@ -1056,7 +1056,8 @@ fun BundlesScreen(
     inventoryName: String,
     onBack: () -> Unit,
     onOpenBundle: (String) -> Unit = {},
-    onCreateBundle: () -> Unit = {}
+    onCreateBundle: () -> Unit = {},
+    onOpenPools: () -> Unit = {}
 ) {
     val repo = remember { TaxonomyRepository() }
     var items by remember { mutableStateOf<List<Bundle>>(emptyList()) }
@@ -1074,7 +1075,13 @@ fun BundlesScreen(
         )
     }
 
-    TaxonomyScaffold("捆 · ${inventoryName.ifBlank { "当前库存" }}", onBack) { padding ->
+    TaxonomyScaffold(
+        "捆 · ${inventoryName.ifBlank { "当前库存" }}",
+        onBack,
+        actions = {
+            TextButton(onClick = onOpenPools) { Text("捆池") }
+        }
+    ) { padding ->
         when {
             loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             error != null -> ErrorState(error ?: "加载失败", onRetry = { refreshKey++ }, modifier = Modifier.padding(padding))

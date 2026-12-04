@@ -238,6 +238,28 @@ interface GoodserApi {
     @DELETE("zzz-goodser/bundles/{id}")
     suspend fun deleteBundle(@Path("id") id: String): ApiResponse<Any>
 
+    // Bundle pools
+    @GET("zzz-goodser/bundle-pools")
+    suspend fun listBundlePools(
+        @Query("inventory_id") inventoryId: String,
+        @Query("status") status: String? = null
+    ): ApiResponse<ItemsResp<BundlePool>>
+
+    @GET("zzz-goodser/bundle-pools/{id}")
+    suspend fun getBundlePool(@Path("id") id: String): ApiResponse<BundlePool>
+
+    @POST("zzz-goodser/bundle-pools")
+    suspend fun createBundlePool(@Body req: CreateBundlePoolReq): ApiResponse<BundlePool>
+
+    @PUT("zzz-goodser/bundle-pools/{id}")
+    suspend fun updateBundlePool(
+        @Path("id") id: String,
+        @Body req: UpdateBundlePoolReq
+    ): ApiResponse<BundlePool>
+
+    @DELETE("zzz-goodser/bundle-pools/{id}")
+    suspend fun deleteBundlePool(@Path("id") id: String): ApiResponse<Any>
+
     @GET("zzz-goodser/inventories/{inventoryId}/stats")
     suspend fun getInventoryStats(@Path("inventoryId") inventoryId: String): ApiResponse<StatsOverview>
 

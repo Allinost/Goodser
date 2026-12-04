@@ -68,6 +68,11 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
         const val NEW_FLAG = "new"
         fun createRoute(bundleId: String?) = "bundle_edit/${bundleId ?: NEW_FLAG}"
     }
+    object BundlePools : Screen("bundle_pools", "捆池管理")
+    object BundlePoolEdit : Screen("bundle_pool_edit/{poolId}", "捆池编辑") {
+        const val NEW_FLAG = "new"
+        fun createRoute(poolId: String?) = "bundle_pool_edit/${poolId ?: NEW_FLAG}"
+    }
     object Stats : Screen("stats", "统计")
 }
 

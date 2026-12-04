@@ -265,7 +265,34 @@ fun GoodserNavGraph() {
                     },
                     onCreateBundle = {
                         navController.navigate(Screen.BundleEdit.createRoute(null))
+                    },
+                    onOpenPools = {
+                        navController.navigate(Screen.BundlePools.route)
                     }
+                )
+            }
+            composable(Screen.BundlePools.route) {
+                BundlePoolsScreen(
+                    inventoryId = appState.currentInventory?.id ?: "",
+                    inventoryName = appState.currentInventory?.name ?: "",
+                    onBack = { navController.popBackStack() },
+                    onOpenPool = { poolId ->
+                        navController.navigate(Screen.BundlePoolEdit.createRoute(poolId))
+                    },
+                    onCreatePool = {
+                        navController.navigate(Screen.BundlePoolEdit.createRoute(null))
+                    }
+                )
+            }
+            composable(
+                Screen.BundlePoolEdit.route,
+                arguments = listOf(navArgument("poolId") { type = NavType.StringType })
+            ) {
+                val rawId = it.arguments?.getString("poolId") ?: Screen.BundlePoolEdit.NEW_FLAG
+                BundlePoolEditScreen(
+                    poolId = if (rawId == Screen.BundlePoolEdit.NEW_FLAG) null else rawId,
+                    inventoryId = appState.currentInventory?.id ?: "",
+                    onBack = { navController.popBackStack() }
                 )
             }
             composable(
