@@ -280,6 +280,7 @@ private fun BatchAddForm(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val dictionaryRepo = remember { DictionaryRepository() }
 
     var name by remember { mutableStateOf("") }
     var originalPrice by remember { mutableStateOf("") }
@@ -293,6 +294,14 @@ private fun BatchAddForm(
     var subZone by remember { mutableStateOf("A") }
     var statusCode by remember { mutableStateOf("A") }
     var selectedTagIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var seriesOptions by remember { mutableStateOf<List<Dictionary>>(emptyList()) }
+    var characterOptions by remember { mutableStateOf<List<Dictionary>>(emptyList()) }
+    var setTypeOptions by remember { mutableStateOf<List<Dictionary>>(emptyList()) }
+    var productTypeOptions by remember { mutableStateOf<List<Dictionary>>(emptyList()) }
+    var selectedSeriesId by remember { mutableStateOf("") }
+    var selectedCharacterIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedSetTypeId by remember { mutableStateOf("") }
+    var selectedProductTypeId by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
     var showNewTagDialog by remember { mutableStateOf(false) }
 
@@ -308,6 +317,13 @@ private fun BatchAddForm(
                 else formError = "无法读取图片"
             }
         }
+    }
+
+    LaunchedEffect(Unit) {
+        dictionaryRepo.load("series").onSuccess { seriesOptions = it }
+        dictionaryRepo.load("character").onSuccess { characterOptions = it }
+        dictionaryRepo.load("set_type").onSuccess { setTypeOptions = it }
+        dictionaryRepo.load("product_type").onSuccess { productTypeOptions = it }
     }
 
     Column(modifier = Modifier.padding(12.dp)) {
@@ -386,6 +402,59 @@ private fun BatchAddForm(
 
         Spacer(Modifier.height(10.dp))
 
+        Text("分类", fontWeight = FontWeight.Medium, fontSize = 13.sp, color = TextPrimary)
+        Spacer(Modifier.height(6.dp))
+        CompactDropdown(
+            "系列",
+            seriesOptions.firstOrNull { it.id == selectedSeriesId }?.name ?: "无",
+            listOf("" to "无") + seriesOptions.map { it.id to it.name },
+            { selectedSeriesId = it },
+            Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(6.dp))
+        CompactDropdown(
+            "套装类型",
+            setTypeOptions.firstOrNull { it.id == selectedSetTypeId }?.name ?: "无",
+            listOf("" to "无") + setTypeOptions.map { it.id to it.name },
+            { selectedSetTypeId = it },
+            Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(6.dp))
+        CompactDropdown(
+            "商品类型",
+            productTypeOptions.firstOrNull { it.id == selectedProductTypeId }?.name ?: "无",
+            listOf("" to "无") + productTypeOptions.map { it.id to it.name },
+            { selectedProductTypeId = it },
+            Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(6.dp))
+        Text("角色", fontSize = 12.sp, color = TextSecondary)
+        if (characterOptions.isEmpty()) {
+            Text("暂无角色字典", fontSize = 12.sp, color = TextSecondary)
+        } else {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                characterOptions.forEach { character ->
+                    val selected = character.id in selectedCharacterIds
+                    FilterChip(
+                        selected = selected,
+                        onClick = {
+                            selectedCharacterIds = if (selected) {
+                                selectedCharacterIds - character.id
+                            } else {
+                                selectedCharacterIds + character.id
+                            }
+                        },
+                        label = { Text(character.name, fontSize = 12.sp) }
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("商品标签", fontWeight = FontWeight.Medium, fontSize = 13.sp, color = TextPrimary, modifier = Modifier.weight(1f))
             TextButton(onClick = { showNewTagDialog = true }) {
@@ -439,11 +508,17 @@ private fun BatchAddForm(
                                 expectedPrice = expectedPrice.toDoubleOrNull(), remark = remark.ifBlank { null },
                                 storageLocation = storageLocation.ifBlank { null },
                                 imageUrl = null, images = null, tags = selectedTagIds.toList().ifEmpty { null },
+                                seriesId = selectedSeriesId.ifBlank { null },
+                                setTypeId = selectedSetTypeId.ifBlank { null },
+                                productTypeId = selectedProductTypeId.ifBlank { null },
+                                characterIds = selectedCharacterIds.toList().ifEmpty { null },
                                 localImages = images
                             ))
                             name = ""; originalPrice = ""; marketPrice = ""; expectedPrice = ""
                             quantity = ""; storageLocation = ""; remark = ""
                             images = emptyList(); selectedTagIds = emptySet()
+                            selectedSeriesId = ""; selectedCharacterIds = emptySet()
+                            selectedSetTypeId = ""; selectedProductTypeId = ""
                             mainZone = "A"; subZone = "A"; statusCode = "A"
                         },
                         onFailure = { formError = it.message }
