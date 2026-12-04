@@ -59,7 +59,15 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
             "catalog_detail/$catalogId?name=${Uri.encode(name)}"
     }
     object Combos : Screen("combos", "组合包")
+    object ComboEdit : Screen("combo_edit/{comboId}", "组合包编辑") {
+        const val NEW_FLAG = "new"
+        fun createRoute(comboId: String?) = "combo_edit/${comboId ?: NEW_FLAG}"
+    }
     object Bundles : Screen("bundles", "捆")
+    object BundleEdit : Screen("bundle_edit/{bundleId}", "捆编辑") {
+        const val NEW_FLAG = "new"
+        fun createRoute(bundleId: String?) = "bundle_edit/${bundleId ?: NEW_FLAG}"
+    }
     object Stats : Screen("stats", "统计")
 }
 

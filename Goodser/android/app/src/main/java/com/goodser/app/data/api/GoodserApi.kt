@@ -199,8 +199,44 @@ interface GoodserApi {
     @GET("zzz-goodser/inventories/{inventoryId}/combos")
     suspend fun listCombos(@Path("inventoryId") inventoryId: String): ApiResponse<ItemsResp<Combo>>
 
+    @GET("zzz-goodser/combos/{id}")
+    suspend fun getCombo(@Path("id") id: String): ApiResponse<Combo>
+
+    @POST("zzz-goodser/inventories/{inventoryId}/combos")
+    suspend fun createCombo(
+        @Path("inventoryId") inventoryId: String,
+        @Body req: CreateComboReq
+    ): ApiResponse<Combo>
+
+    @PUT("zzz-goodser/combos/{id}")
+    suspend fun updateCombo(
+        @Path("id") id: String,
+        @Body req: UpdateComboReq
+    ): ApiResponse<Combo>
+
+    @DELETE("zzz-goodser/combos/{id}")
+    suspend fun deleteCombo(@Path("id") id: String): ApiResponse<Any>
+
     @GET("zzz-goodser/inventories/{inventoryId}/bundles")
     suspend fun listBundles(@Path("inventoryId") inventoryId: String): ApiResponse<ItemsResp<Bundle>>
+
+    @GET("zzz-goodser/bundles/{id}")
+    suspend fun getBundle(@Path("id") id: String): ApiResponse<Bundle>
+
+    @POST("zzz-goodser/inventories/{inventoryId}/bundles")
+    suspend fun createBundle(
+        @Path("inventoryId") inventoryId: String,
+        @Body req: CreateBundleReq
+    ): ApiResponse<Bundle>
+
+    @PUT("zzz-goodser/bundles/{id}")
+    suspend fun updateBundle(
+        @Path("id") id: String,
+        @Body req: UpdateBundleReq
+    ): ApiResponse<Bundle>
+
+    @DELETE("zzz-goodser/bundles/{id}")
+    suspend fun deleteBundle(@Path("id") id: String): ApiResponse<Any>
 
     @GET("zzz-goodser/inventories/{inventoryId}/stats")
     suspend fun getInventoryStats(@Path("inventoryId") inventoryId: String): ApiResponse<StatsOverview>

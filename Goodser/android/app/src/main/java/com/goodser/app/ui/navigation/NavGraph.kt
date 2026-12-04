@@ -235,6 +235,23 @@ fun GoodserNavGraph() {
                 CombosScreen(
                     inventoryId = appState.currentInventory?.id ?: "",
                     inventoryName = appState.currentInventory?.name ?: "",
+                    onBack = { navController.popBackStack() },
+                    onOpenCombo = { comboId ->
+                        navController.navigate(Screen.ComboEdit.createRoute(comboId))
+                    },
+                    onCreateCombo = {
+                        navController.navigate(Screen.ComboEdit.createRoute(null))
+                    }
+                )
+            }
+            composable(
+                Screen.ComboEdit.route,
+                arguments = listOf(navArgument("comboId") { type = NavType.StringType })
+            ) {
+                val rawId = it.arguments?.getString("comboId") ?: Screen.ComboEdit.NEW_FLAG
+                ComboEditScreen(
+                    comboId = if (rawId == Screen.ComboEdit.NEW_FLAG) null else rawId,
+                    inventoryId = appState.currentInventory?.id ?: "",
                     onBack = { navController.popBackStack() }
                 )
             }
@@ -242,6 +259,23 @@ fun GoodserNavGraph() {
                 BundlesScreen(
                     inventoryId = appState.currentInventory?.id ?: "",
                     inventoryName = appState.currentInventory?.name ?: "",
+                    onBack = { navController.popBackStack() },
+                    onOpenBundle = { bundleId ->
+                        navController.navigate(Screen.BundleEdit.createRoute(bundleId))
+                    },
+                    onCreateBundle = {
+                        navController.navigate(Screen.BundleEdit.createRoute(null))
+                    }
+                )
+            }
+            composable(
+                Screen.BundleEdit.route,
+                arguments = listOf(navArgument("bundleId") { type = NavType.StringType })
+            ) {
+                val rawId = it.arguments?.getString("bundleId") ?: Screen.BundleEdit.NEW_FLAG
+                BundleEditScreen(
+                    bundleId = if (rawId == Screen.BundleEdit.NEW_FLAG) null else rawId,
+                    inventoryId = appState.currentInventory?.id ?: "",
                     onBack = { navController.popBackStack() }
                 )
             }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -548,7 +549,13 @@ private fun CatalogImageCard(image: CatalogImage) {
 }
 
 @Composable
-fun CombosScreen(inventoryId: String, inventoryName: String, onBack: () -> Unit) {
+fun CombosScreen(
+    inventoryId: String,
+    inventoryName: String,
+    onBack: () -> Unit,
+    onOpenCombo: (String) -> Unit = {},
+    onCreateCombo: () -> Unit = {}
+) {
     val repo = remember { TaxonomyRepository() }
     var items by remember { mutableStateOf<List<Combo>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -569,10 +576,36 @@ fun CombosScreen(inventoryId: String, inventoryName: String, onBack: () -> Unit)
         when {
             loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             error != null -> ErrorState(error ?: "加载失败", onRetry = { refreshKey++ }, modifier = Modifier.padding(padding))
-            items.isEmpty() -> EmptyState(title = "暂无组合包", description = "可在 Web 端创建组合包", modifier = Modifier.padding(padding))
+            items.isEmpty() -> Column(
+                modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                EmptyState(
+                    title = "暂无组合包",
+                    description = "可以新建一个组合包",
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = onCreateCombo, shape = RoundedCornerShape(8.dp)) {
+                    Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("新建组合包")
+                }
+            }
             else -> LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(vertical = 8.dp)) {
+                item {
+                    Button(
+                        onClick = onCreateCombo,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("新建组合包")
+                    }
+                }
                 items(items, key = { it.id }) { combo ->
-                    SectionCard {
+                    SectionCard(modifier = Modifier.clickable { onOpenCombo(combo.id) }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(combo.name, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = OnBackground, modifier = Modifier.weight(1f))
                             Text("¥${"%.2f".format(combo.price)}", fontSize = 14.sp, color = Primary, fontFamily = FontFamily.Monospace)
@@ -594,7 +627,13 @@ fun CombosScreen(inventoryId: String, inventoryName: String, onBack: () -> Unit)
 }
 
 @Composable
-fun BundlesScreen(inventoryId: String, inventoryName: String, onBack: () -> Unit) {
+fun BundlesScreen(
+    inventoryId: String,
+    inventoryName: String,
+    onBack: () -> Unit,
+    onOpenBundle: (String) -> Unit = {},
+    onCreateBundle: () -> Unit = {}
+) {
     val repo = remember { TaxonomyRepository() }
     var items by remember { mutableStateOf<List<Bundle>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -615,10 +654,36 @@ fun BundlesScreen(inventoryId: String, inventoryName: String, onBack: () -> Unit
         when {
             loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             error != null -> ErrorState(error ?: "加载失败", onRetry = { refreshKey++ }, modifier = Modifier.padding(padding))
-            items.isEmpty() -> EmptyState(title = "暂无捆", description = "可在 Web 端创建捆模板", modifier = Modifier.padding(padding))
+            items.isEmpty() -> Column(
+                modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                EmptyState(
+                    title = "暂无捆",
+                    description = "可以新建一个捆模板",
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = onCreateBundle, shape = RoundedCornerShape(8.dp)) {
+                    Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("新建捆")
+                }
+            }
             else -> LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(vertical = 8.dp)) {
+                item {
+                    Button(
+                        onClick = onCreateBundle,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("新建捆")
+                    }
+                }
                 items(items, key = { it.id }) { b ->
-                    SectionCard {
+                    SectionCard(modifier = Modifier.clickable { onOpenBundle(b.id) }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(b.name, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = OnBackground, modifier = Modifier.weight(1f))
                             Text(if (b.priceMode == "fixed") "¥${"%.2f".format(b.fixedPrice)}" else "按件计价", fontSize = 13.sp, color = Primary)
