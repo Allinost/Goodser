@@ -16,6 +16,12 @@ class OrderRepository {
         else throw Exception(resp.message ?: "创建出库单失败")
     }
 
+    suspend fun previewBundle(bundleId: String, req: BundlePreviewReq): Result<BundlePreviewResp> = runCatching {
+        val resp = RetrofitClient.callWithFailover { it.previewBundle(bundleId, req) }
+        if (resp.code == 0 && resp.data != null) resp.data
+        else throw Exception(resp.message ?: "捆预览失败")
+    }
+
     suspend fun confirm(id: String): Result<OutboundOrder> = runCatching {
         val resp = RetrofitClient.callWithFailover { it.confirmOutbound(IdReq(id)) }
         if (resp.code == 0 && resp.data != null) resp.data

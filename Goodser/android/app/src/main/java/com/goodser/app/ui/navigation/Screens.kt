@@ -32,6 +32,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     }
     object Returns : Screen("returns", "退货单")
     object CreateOutbound : Screen("create_outbound", "新建出库单")
+    object OutboundBundle : Screen("outbound_bundle", "按捆出库")
+    object OutboundCombo : Screen("outbound_combo", "按组合包出库")
     object CreateReserve : Screen("create_reserve", "新建预留单")
     object Inbound : Screen("inbound", "入库", Icons.AutoMirrored.Filled.Assignment)
     object InboundSingle : Screen("inbound_single", "单独入库")

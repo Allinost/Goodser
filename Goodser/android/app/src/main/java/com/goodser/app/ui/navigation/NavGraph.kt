@@ -375,6 +375,22 @@ fun GoodserNavGraph() {
                 CreateOutboundScreen(
                     currentInventoryId = appState.currentInventory?.id ?: "",
                     currentInventoryName = appState.currentInventory?.name ?: "",
+                    onBack = { navController.popBackStack() },
+                    onBundleOutbound = { navController.navigate(Screen.OutboundBundle.route) },
+                    onComboOutbound = { navController.navigate(Screen.OutboundCombo.route) }
+                )
+            }
+            composable(Screen.OutboundBundle.route) {
+                BundleOutboundScreen(
+                    inventoryId = appState.currentInventory?.id ?: "",
+                    inventoryName = appState.currentInventory?.name ?: "",
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(Screen.OutboundCombo.route) {
+                ComboOutboundScreen(
+                    inventoryId = appState.currentInventory?.id ?: "",
+                    inventoryName = appState.currentInventory?.name ?: "",
                     onBack = { navController.popBackStack() }
                 )
             }

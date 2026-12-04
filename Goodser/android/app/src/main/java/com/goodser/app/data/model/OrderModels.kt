@@ -34,7 +34,11 @@ data class CreateOutboundReq(
     @SerializedName("order_info") val orderInfo: String? = null,
     @SerializedName("remark") val remark: String? = null,
     @SerializedName("items") val items: List<OrderItem>,
-    @SerializedName("source_reserve_id") val sourceReserveId: String? = null
+    @SerializedName("source_reserve_id") val sourceReserveId: String? = null,
+    @SerializedName("combo_id") val comboId: String? = null,
+    @SerializedName("combo_quantity") val comboQuantity: Int = 0,
+    @SerializedName("combo_bundles") val comboBundles: List<ComboBundleSelection> = emptyList(),
+    @SerializedName("bundle") val bundle: BundleOrderSelection? = null
 )
 
 data class ReserveToOutboundReq(

@@ -54,6 +54,8 @@ fun CreateOutboundScreen(
     currentInventoryName: String = "",
     onBack: () -> Unit,
     isReserve: Boolean = false,
+    onBundleOutbound: () -> Unit = {},
+    onComboOutbound: () -> Unit = {},
     viewModel: CreateOutboundViewModel = viewModel()
 ) {
     val state by viewModel.state.collectAsState()
@@ -228,6 +230,29 @@ fun CreateOutboundScreen(
                                         }
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+
+                if (!isReserve) {
+                    Card(
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = Surface)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("按捆 / 组合包出库", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = OnBackground)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = onBundleOutbound,
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) { Text("按捆出库", fontSize = 13.sp) }
+                                OutlinedButton(
+                                    onClick = onComboOutbound,
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) { Text("按组合包出库", fontSize = 13.sp) }
                             }
                         }
                     }

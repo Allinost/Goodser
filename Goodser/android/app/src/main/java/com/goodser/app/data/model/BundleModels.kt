@@ -7,6 +7,62 @@ data class BundleSubItemReq(
     @SerializedName("default_quantity") val defaultQuantity: Int = 1
 )
 
+data class BundleOrderSubItem(
+    @SerializedName("product_id") val productId: String,
+    @SerializedName("quantity") val quantity: Int
+)
+
+data class BundleOrderSelection(
+    @SerializedName("bundle_id") val bundleId: String,
+    @SerializedName("main_product_id") val mainProductId: String,
+    @SerializedName("main_quantity") val mainQuantity: Int = 1,
+    @SerializedName("quantity") val quantity: Int = 1,
+    @SerializedName("sub_items") val subItems: List<BundleOrderSubItem> = emptyList()
+)
+
+data class ComboBundleSelection(
+    @SerializedName("bundle_id") val bundleId: String,
+    @SerializedName("main_product_id") val mainProductId: String,
+    @SerializedName("main_quantity") val mainQuantity: Int = 1,
+    @SerializedName("sub_items") val subItems: List<BundleOrderSubItem> = emptyList()
+)
+
+data class BundlePreviewReq(
+    @SerializedName("main_product_id") val mainProductId: String,
+    @SerializedName("main_quantity") val mainQuantity: Int = 1,
+    @SerializedName("quantity") val quantity: Int = 1,
+    @SerializedName("sub_items") val subItems: List<BundleOrderSubItem> = emptyList()
+)
+
+data class BundleSelectedSubItem(
+    @SerializedName("product_id") val productId: String = "",
+    @SerializedName("product_name") val productName: String = "",
+    @SerializedName("product_code") val productCode: String = "",
+    @SerializedName("quantity") val quantity: Int = 0,
+    @SerializedName("unit_price") val unitPrice: Double = 0.0,
+    @SerializedName("amount") val amount: Double = 0.0,
+    @SerializedName("available") val available: Int = 0,
+    @SerializedName("image_url") val imageUrl: String? = null
+)
+
+data class BundlePreviewResp(
+    @SerializedName("bundle_id") val bundleId: String = "",
+    @SerializedName("bundle_code") val bundleCode: String = "",
+    @SerializedName("bundle_name") val bundleName: String = "",
+    @SerializedName("inventory_id") val inventoryId: String = "",
+    @SerializedName("price_mode") val priceMode: String = "",
+    @SerializedName("quantity") val quantity: Int = 0,
+    @SerializedName("main_product") val mainProduct: BundleProduct? = null,
+    @SerializedName("main_quantity") val mainQuantity: Int = 0,
+    @SerializedName("main_amount") val mainAmount: Double = 0.0,
+    @SerializedName("sub_items") val subItems: List<BundleSelectedSubItem> = emptyList(),
+    @SerializedName("sub_quantity") val subQuantity: Int = 0,
+    @SerializedName("sub_amount") val subAmount: Double = 0.0,
+    @SerializedName("unit_price") val unitPrice: Double = 0.0,
+    @SerializedName("total_price") val totalPrice: Double = 0.0,
+    @SerializedName("items") val items: List<OrderItem> = emptyList()
+)
+
 data class BundleMainFilter(
     @SerializedName("series_id") val seriesId: String = "",
     @SerializedName("set_type_id") val setTypeId: String = "",

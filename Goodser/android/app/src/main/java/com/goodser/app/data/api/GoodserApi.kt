@@ -87,6 +87,12 @@ interface GoodserApi {
     @POST("zzz-goodser/legacy/reserveToOutbound")
     suspend fun reserveToOutbound(@Body req: ReserveToOutboundReq): ApiResponse<OutboundOrder>
 
+    @POST("zzz-goodser/bundles/{bundleId}/preview")
+    suspend fun previewBundle(
+        @Path("bundleId") bundleId: String,
+        @Body req: BundlePreviewReq
+    ): ApiResponse<BundlePreviewResp>
+
     // Returns
     @GET("zzz-goodser/inventories/{inventoryId}/returns")
     suspend fun listReturns(
