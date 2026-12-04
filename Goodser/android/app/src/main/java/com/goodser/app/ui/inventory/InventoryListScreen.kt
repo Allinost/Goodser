@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CameraAlt
@@ -32,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.goodser.app.data.model.Dictionary
 import com.goodser.app.data.model.GoodserTag
 import com.goodser.app.ui.AppViewModel
 import com.goodser.app.ui.SyncEventBus
@@ -274,8 +276,14 @@ fun InventoryListScreen(
                     )
                 }
                 Spacer(Modifier.width(4.dp))
-                val hasFilter = state.selectedZone != null || state.selectedStatusCode != null || state.selectedTagId != null
-                IconButton(onClick = { showFilterSheet = true }, modifier = Modifier.size(36.dp)) {
+                val hasFilter = state.selectedZone != null || state.selectedStatusCode != null ||
+                    state.selectedTagId != null || state.selectedSeriesId != null ||
+                    state.selectedCharacterId != null || state.selectedSetTypeId != null ||
+                    state.selectedProductTypeId != null
+                IconButton(onClick = {
+                viewModel.refreshFilterOptions()
+                showFilterSheet = true
+            }, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Default.FilterList, "筛选", tint = if (hasFilter) Primary else TextSecondary, modifier = Modifier.size(20.dp))
                 }
             }
@@ -372,9 +380,21 @@ fun InventoryListScreen(
                 selectedZone = state.selectedZone,
                 selectedStatusCode = state.selectedStatusCode,
                 selectedTagId = state.selectedTagId,
+                seriesOptions = state.seriesOptions,
+                characterOptions = state.characterOptions,
+                setTypeOptions = state.setTypeOptions,
+                productTypeOptions = state.productTypeOptions,
+                selectedSeriesId = state.selectedSeriesId,
+                selectedCharacterId = state.selectedCharacterId,
+                selectedSetTypeId = state.selectedSetTypeId,
+                selectedProductTypeId = state.selectedProductTypeId,
                 onZoneChange = { viewModel.setZoneFilter(it) },
                 onStatusCodeChange = { viewModel.setStatusCodeFilter(it) },
                 onTagChange = { viewModel.setTagFilter(it) },
+                onSeriesChange = { viewModel.setSeriesFilter(it) },
+                onCharacterChange = { viewModel.setCharacterFilter(it) },
+                onSetTypeChange = { viewModel.setSetTypeFilter(it) },
+                onProductTypeChange = { viewModel.setProductTypeFilter(it) },
                 onReset = { viewModel.clearFilters() },
                 onConfirm = { showFilterSheet = false }
             )
@@ -463,13 +483,29 @@ fun FilterSheet(
     selectedZone: String?,
     selectedStatusCode: String?,
     selectedTagId: String?,
+    seriesOptions: List<Dictionary> = emptyList(),
+    characterOptions: List<Dictionary> = emptyList(),
+    setTypeOptions: List<Dictionary> = emptyList(),
+    productTypeOptions: List<Dictionary> = emptyList(),
+    selectedSeriesId: String? = null,
+    selectedCharacterId: String? = null,
+    selectedSetTypeId: String? = null,
+    selectedProductTypeId: String? = null,
     onZoneChange: (String?) -> Unit,
     onStatusCodeChange: (String?) -> Unit,
     onTagChange: (String?) -> Unit,
+    onSeriesChange: (String?) -> Unit = {},
+    onCharacterChange: (String?) -> Unit = {},
+    onSetTypeChange: (String?) -> Unit = {},
+    onProductTypeChange: (String?) -> Unit = {},
     onReset: () -> Unit,
     onConfirm: () -> Unit
 ) {
-    Column(modifier = Modifier.padding(16.dp)) {
+    Column(
+        modifier = Modifier
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
         Text("筛选", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = OnBackground)
         Spacer(Modifier.height(16.dp))
 
@@ -497,6 +533,19 @@ fun FilterSheet(
             Spacer(Modifier.height(16.dp))
         }
 
+        if (seriesOptions.isNotEmpty()) {
+            DictionaryFilterSection("系列", seriesOptions, selectedSeriesId, onSeriesChange)
+        }
+        if (characterOptions.isNotEmpty()) {
+            DictionaryFilterSection("角色", characterOptions, selectedCharacterId, onCharacterChange)
+        }
+        if (setTypeOptions.isNotEmpty()) {
+            DictionaryFilterSection("套装类型", setTypeOptions, selectedSetTypeId, onSetTypeChange)
+        }
+        if (productTypeOptions.isNotEmpty()) {
+            DictionaryFilterSection("商品类型", productTypeOptions, selectedProductTypeId, onProductTypeChange)
+        }
+
         if (tags.isNotEmpty()) {
             Text("标签", fontSize = 13.sp, color = TextSecondary, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(8.dp))
@@ -506,6 +555,7 @@ fun FilterSheet(
                     FilterTagChip(tag.name, active = selectedTagId == tag.id, onClick = { onTagChange(if (selectedTagId == tag.id) null else tag.id) })
                 }
             }
+            Spacer(Modifier.height(16.dp))
         }
 
         Spacer(Modifier.height(24.dp))
@@ -530,6 +580,32 @@ fun FilterSheet(
         }
         Spacer(Modifier.height(16.dp))
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DictionaryFilterSection(
+    title: String,
+    options: List<Dictionary>,
+    selectedId: String?,
+    onChange: (String?) -> Unit
+) {
+    Text(title, fontSize = 13.sp, color = TextSecondary, fontWeight = FontWeight.Medium)
+    Spacer(Modifier.height(8.dp))
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        FilterTagChip("全部", active = selectedId == null, onClick = { onChange(null) })
+        options.forEach { option ->
+            FilterTagChip(
+                option.name,
+                active = selectedId == option.id,
+                onClick = { onChange(if (selectedId == option.id) null else option.id) }
+            )
+        }
+    }
+    Spacer(Modifier.height(16.dp))
 }
 
 @Composable

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -38,8 +40,16 @@ import com.goodser.app.data.repository.*
 import com.goodser.app.ui.SyncEventBus
 import com.goodser.app.ui.components.CompactDropdown
 import com.goodser.app.ui.components.CompactTextField
+import com.goodser.app.ui.components.decodeEditableBitmap
 import com.goodser.app.ui.theme.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private sealed interface EditImage {
+    data class Remote(val url: String) : EditImage
+    data class Local(val image: LocalImage) : EditImage
+}
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 
@@ -67,7 +77,7 @@ fun ProductEditScreen(
     var mainZone by remember { mutableStateOf("") }
     var subZone by remember { mutableStateOf("") }
     var statusCode by remember { mutableStateOf("A") }
-    var imageUrls by remember { mutableStateOf<List<String>>(emptyList()) }
+    var editImages by remember { mutableStateOf<List<EditImage>>(emptyList()) }
     var selectedTagIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var availableZones by remember { mutableStateOf<List<String>>(emptyList()) }
     var availableSubZones by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -95,12 +105,13 @@ fun ProductEditScreen(
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         uri?.let {
             scope.launch {
-                loading = true
                 error = null
-                productRepo.uploadImage(context, it).fold(
-                    onSuccess = { url -> imageUrls = imageUrls + url; loading = false },
-                    onFailure = { e -> error = e.message; loading = false }
-                )
+                val bitmap = withContext(Dispatchers.IO) { decodeEditableBitmap(context, it) }
+                if (bitmap != null) {
+                    editImages = editImages + EditImage.Local(LocalImage(bitmap = bitmap))
+                } else {
+                    error = "无法读取图片"
+                }
             }
         }
     }
@@ -139,7 +150,8 @@ fun ProductEditScreen(
                         mainZone = p.mainZone
                         subZone = p.subZone
                         statusCode = p.statusCode
-                        imageUrls = (p.images ?: p.imageUrl?.let { listOf(it) } ?: emptyList())
+                        editImages = (p.images ?: p.imageUrl?.let { listOf(it) } ?: emptyList())
+                            .map { EditImage.Remote(it) }
                         selectedTagIds = (p.tags ?: emptyList()).toSet()
                         selectedSeriesId = p.seriesId.orEmpty()
                         selectedCharacterIds = (p.characterIds ?: emptyList()).toSet()
@@ -202,21 +214,29 @@ fun ProductEditScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            imageUrls.forEachIndexed { index, url ->
+                            editImages.forEachIndexed { index, image ->
                                 Box(modifier = Modifier.size(80.dp)) {
-                                    AsyncImage(
-                                        model = url,
-                                        contentDescription = null,
-                                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)),
-                                        contentScale = ContentScale.Crop
-                                    )
+                                    when (image) {
+                                        is EditImage.Remote -> AsyncImage(
+                                            model = image.url,
+                                            contentDescription = null,
+                                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                        is EditImage.Local -> Image(
+                                            bitmap = image.image.bitmap.asImageBitmap(),
+                                            contentDescription = null,
+                                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    }
                                     Box(
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
                                             .size(20.dp)
                                             .clip(CircleShape)
                                             .background(Color.Black.copy(alpha = 0.5f))
-                                            .clickable { imageUrls = imageUrls.toMutableList().also { list -> if (index < list.size) list.removeAt(index) } },
+                                            .clickable { editImages = editImages.toMutableList().also { list -> if (index < list.size) list.removeAt(index) } },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(Icons.Default.Close, "移除", tint = Color.White, modifier = Modifier.size(14.dp))
@@ -502,6 +522,21 @@ Spacer(Modifier.height(10.dp))
                             val mPrice = marketPrice.toDoubleOrNull()
                             val ePrice = expectedPrice.toDoubleOrNull()
                             val tags = selectedTagIds.toList().ifEmpty { null }
+                            val remoteImageUrls = mutableListOf<String>()
+                            for (item in editImages) {
+                                when (item) {
+                                    is EditImage.Remote -> remoteImageUrls.add(item.url)
+                                    is EditImage.Local -> {
+                                        val uploadResult = productRepo.uploadBitmap(item.image.bitmap)
+                                        if (uploadResult.isFailure) {
+                                            saving = false
+                                            error = uploadResult.exceptionOrNull()?.message ?: "图片上传失败"
+                                            return@launch
+                                        }
+                                        remoteImageUrls.add(uploadResult.getOrThrow())
+                                    }
+                                }
+                            }
                             if (isEditing && productId != null) {
                                 productRepo.update(
                                     UpdateProductReq(
@@ -516,8 +551,8 @@ Spacer(Modifier.height(10.dp))
                                         statusCode = statusCode,
                                         mainZone = mainZone,
                                         subZone = subZone,
-                                        imageUrl = imageUrls.firstOrNull(),
-                                        images = imageUrls.ifEmpty { null },
+                                        imageUrl = remoteImageUrls.firstOrNull(),
+                                        images = remoteImageUrls.ifEmpty { null },
                                         tags = tags,
                                         seriesId = selectedSeriesId.ifBlank { null },
                                         setTypeId = selectedSetTypeId.ifBlank { null },
@@ -546,8 +581,8 @@ Spacer(Modifier.height(10.dp))
                                                 expectedPrice = ePrice,
                                                 remark = remark.ifBlank { null },
                                                 storageLocation = storageLocation.ifBlank { null },
-                                                imageUrl = imageUrls.firstOrNull(),
-                                                images = imageUrls.ifEmpty { null },
+                                                imageUrl = remoteImageUrls.firstOrNull(),
+                                                images = remoteImageUrls.ifEmpty { null },
                                                 tags = tags,
                                                 seriesId = selectedSeriesId.ifBlank { null },
                                                 setTypeId = selectedSetTypeId.ifBlank { null },

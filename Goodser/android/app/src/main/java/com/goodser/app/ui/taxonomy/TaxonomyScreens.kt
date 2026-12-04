@@ -12,12 +12,15 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -184,6 +187,7 @@ fun SeriesDetailScreen(
     var hasMore by remember { mutableStateOf(false) }
     var page by remember { mutableIntStateOf(1) }
     var error by remember { mutableStateOf<String?>(null) }
+    var query by remember { mutableStateOf("") }
     var refreshKey by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(inventoryId, seriesId, refreshKey) {
@@ -225,6 +229,13 @@ fun SeriesDetailScreen(
     }
 
     val title = summary?.seriesName?.ifBlank { seriesName } ?: seriesName
+    val keyword = query.trim()
+    val filteredProducts = products.filter { product ->
+        keyword.isBlank() ||
+            product.name.contains(keyword, ignoreCase = true) ||
+            product.code.contains(keyword, ignoreCase = true) ||
+            product.remark?.contains(keyword, ignoreCase = true) == true
+    }
     TaxonomyScaffold("系列 · ${title.ifBlank { "详情" }}", onBack) { padding ->
         when {
             loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -244,16 +255,46 @@ fun SeriesDetailScreen(
                         }
                     }
                 }
-                if (products.isEmpty()) {
+                item {
+                    Column {
+                        OutlinedTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            shape = RoundedCornerShape(10.dp),
+                            placeholder = { Text("搜索商品名称、编码、备注", fontSize = 13.sp) },
+                            leadingIcon = {
+                                Icon(Icons.Default.Search, null, tint = TextSecondary)
+                            },
+                            trailingIcon = {
+                                if (query.isNotBlank()) {
+                                    IconButton(onClick = { query = "" }) {
+                                        Icon(Icons.Default.Clear, "清空搜索", tint = TextSecondary)
+                                    }
+                                }
+                            }
+                        )
+                        if (query.isNotBlank()) {
+                            Text(
+                                "筛选结果 ${filteredProducts.size} 件",
+                                fontSize = 11.sp,
+                                color = TextSecondary,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
+                    }
+                }
+                if (filteredProducts.isEmpty()) {
                     item {
                         EmptyState(
-                            title = "该系列暂无商品",
-                            description = "在商品编辑里选择这个系列后就会出现在这里",
+                            title = if (products.isEmpty()) "该系列暂无商品" else "没有匹配的商品",
+                            description = if (products.isEmpty()) "在商品编辑里选择这个系列后就会出现在这里" else "试试更换搜索词",
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
                 } else {
-                    items(products, key = { it.id }) { p ->
+                    items(filteredProducts, key = { it.id }) { p ->
                         SectionCard(modifier = Modifier.clickable { onProductClick(p.id) }) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 NetworkImage(p.imageUrl, null, Modifier.size(56.dp))
@@ -311,6 +352,7 @@ fun CatalogDetailScreen(
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var tab by remember { mutableIntStateOf(0) }
+    var query by remember { mutableStateOf("") }
     var refreshKey by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(catalogId, refreshKey) {
@@ -331,6 +373,14 @@ fun CatalogDetailScreen(
             detail == null -> EmptyState(title = "图鉴不存在", modifier = Modifier.padding(padding))
             else -> {
                 val d = detail!!
+                val keyword = query.trim()
+                val filteredItems = d.items
+                    .filter { item ->
+                        keyword.isBlank() ||
+                            item.title.contains(keyword, ignoreCase = true) ||
+                            item.remark.contains(keyword, ignoreCase = true)
+                    }
+                    .sortedBy { it.sortOrder }
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     modifier = Modifier.fillMaxSize().padding(padding),
@@ -374,9 +424,51 @@ fun CatalogDetailScreen(
                         }
                     }
                     if (tab == 0) {
-                        gridItems(d.items.sortedBy { it.sortOrder }, key = { it.id }) { item ->
-                            CatalogItemCard(item) {
-                                if (item.productId.isNotBlank()) onProductClick(item.productId)
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Column {
+                                OutlinedTextField(
+                                    value = query,
+                                    onValueChange = { query = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(10.dp),
+                                    placeholder = { Text("搜索柄图名称、条码、备注", fontSize = 13.sp) },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Search, null, tint = TextSecondary)
+                                    },
+                                    trailingIcon = {
+                                        if (query.isNotBlank()) {
+                                            IconButton(onClick = { query = "" }) {
+                                                Icon(Icons.Default.Clear, "清空搜索", tint = TextSecondary)
+                                            }
+                                        }
+                                    }
+                                )
+                                if (query.isNotBlank()) {
+                                    Text(
+                                        "筛选结果 ${filteredItems.size} 个柄图",
+                                        fontSize = 11.sp,
+                                        color = TextSecondary,
+                                        modifier = Modifier.padding(top = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                        if (filteredItems.isEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                Text(
+                                    "没有匹配的柄图",
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                                    fontSize = 13.sp,
+                                    color = TextSecondary,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        } else {
+                            gridItems(filteredItems, key = { it.id }) { item ->
+                                CatalogItemCard(item) {
+                                    if (item.productId.isNotBlank()) onProductClick(item.productId)
+                                }
                             }
                         }
                     } else {

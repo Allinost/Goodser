@@ -1,8 +1,9 @@
-﻿package com.goodser.app.ui.inventory
+package com.goodser.app.ui.inventory
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.goodser.app.data.model.*
+import com.goodser.app.data.repository.DictionaryRepository
 import com.goodser.app.data.repository.InventoryRepository
 import com.goodser.app.data.repository.ProductRepository
 import com.goodser.app.data.repository.TagRepository
@@ -20,6 +21,14 @@ data class InventoryListUiState(
     val selectedZone: String? = null,
     val selectedStatusCode: String? = null,
     val selectedTagId: String? = null,
+    val selectedSeriesId: String? = null,
+    val selectedCharacterId: String? = null,
+    val selectedSetTypeId: String? = null,
+    val selectedProductTypeId: String? = null,
+    val seriesOptions: List<Dictionary> = emptyList(),
+    val characterOptions: List<Dictionary> = emptyList(),
+    val setTypeOptions: List<Dictionary> = emptyList(),
+    val productTypeOptions: List<Dictionary> = emptyList(),
     val sortBy: String? = null,
     val sortOrder: String? = null,
     val totalCount: Int = 0,
@@ -35,6 +44,7 @@ class InventoryListViewModel : ViewModel() {
     private val inventoryRepo = InventoryRepository()
     private val productRepo = ProductRepository()
     private val tagRepo = TagRepository()
+    private val dictionaryRepo = DictionaryRepository()
     private val _state = MutableStateFlow(InventoryListUiState())
     val state: StateFlow<InventoryListUiState> = _state
 
@@ -57,10 +67,10 @@ class InventoryListViewModel : ViewModel() {
     fun selectInventory(inventory: Inventory) {
         _state.value = _state.value.copy(currentInventory = inventory, products = emptyList(), page = 1, hasMore = false)
         loadProducts()
-        loadFilterOptions()
+        refreshFilterOptions()
     }
 
-    private fun loadFilterOptions() {
+    fun refreshFilterOptions() {
         val inv = _state.value.currentInventory ?: return
         viewModelScope.launch {
             val zones = mutableSetOf<String>()
@@ -76,10 +86,18 @@ class InventoryListViewModel : ViewModel() {
                 onFailure = {}
             )
             val tags = tagRepo.loadTags().getOrNull() ?: emptyList()
+            val series = dictionaryRepo.load("series").getOrNull() ?: emptyList()
+            val characters = dictionaryRepo.load("character").getOrNull() ?: emptyList()
+            val setTypes = dictionaryRepo.load("set_type").getOrNull() ?: emptyList()
+            val productTypes = dictionaryRepo.load("product_type").getOrNull() ?: emptyList()
             _state.value = _state.value.copy(
                 availableZones = zones.toList().sorted(),
                 availableStatusCodes = codes.toList().sorted(),
-                availableTags = tags
+                availableTags = tags,
+                seriesOptions = series,
+                characterOptions = characters,
+                setTypeOptions = setTypes,
+                productTypeOptions = productTypes
             )
         }
     }
@@ -114,10 +132,22 @@ class InventoryListViewModel : ViewModel() {
                 statusCode = _state.value.selectedStatusCode,
                 mainZone = _state.value.selectedZone?.take(1),
                 tagId = _state.value.selectedTagId,
+                seriesId = _state.value.selectedSeriesId,
+                characterId = _state.value.selectedCharacterId,
+                setTypeId = _state.value.selectedSetTypeId,
+                productTypeId = _state.value.selectedProductTypeId,
                 sortBy = _state.value.sortBy,
                 sortOrder = _state.value.sortOrder
             )).fold(
-                onSuccess = { list -> _state.value = _state.value.copy(products = list, hasMore = false, error = null, loading = false) },
+                onSuccess = { list ->
+                    _state.value = _state.value.copy(
+                        products = list,
+                        totalCount = list.size,
+                        hasMore = false,
+                        error = null,
+                        loading = false
+                    )
+                },
                 onFailure = { _state.value = _state.value.copy(loading = false, error = it.message) }
             )
         }
@@ -146,12 +176,40 @@ class InventoryListViewModel : ViewModel() {
         search()
     }
 
+    fun setSeriesFilter(id: String?) {
+        _state.value = _state.value.copy(selectedSeriesId = id.takeIf { it?.isNotBlank() == true })
+        search()
+    }
+
+    fun setCharacterFilter(id: String?) {
+        _state.value = _state.value.copy(selectedCharacterId = id.takeIf { it?.isNotBlank() == true })
+        search()
+    }
+
+    fun setSetTypeFilter(id: String?) {
+        _state.value = _state.value.copy(selectedSetTypeId = id.takeIf { it?.isNotBlank() == true })
+        search()
+    }
+
+    fun setProductTypeFilter(id: String?) {
+        _state.value = _state.value.copy(selectedProductTypeId = id.takeIf { it?.isNotBlank() == true })
+        search()
+    }
+
     fun toggleFilterPanel() {
         _state.value = _state.value.copy(showFilterPanel = !_state.value.showFilterPanel)
     }
 
     fun clearFilters() {
-        _state.value = _state.value.copy(selectedZone = null, selectedStatusCode = null, selectedTagId = null)
+        _state.value = _state.value.copy(
+            selectedZone = null,
+            selectedStatusCode = null,
+            selectedTagId = null,
+            selectedSeriesId = null,
+            selectedCharacterId = null,
+            selectedSetTypeId = null,
+            selectedProductTypeId = null
+        )
         search()
     }
 
