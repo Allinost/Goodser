@@ -124,6 +124,42 @@ data class CatalogDetail(
     @SerializedName("items") val items: List<CatalogItem> = emptyList()
 )
 
+data class CreateCatalogReq(
+    @SerializedName("inventory_id") val inventoryId: String,
+    @SerializedName("title") val title: String,
+    @SerializedName("remark") val remark: String = ""
+)
+
+data class UpdateCatalogReq(
+    @SerializedName("title") val title: String? = null,
+    @SerializedName("remark") val remark: String? = null,
+    @SerializedName("status") val status: String? = null
+)
+
+data class CreateCatalogItemReq(
+    @SerializedName("image_id") val imageId: String = "",
+    @SerializedName("product_id") val productId: String = "",
+    @SerializedName("title") val title: String = "",
+    @SerializedName("remark") val remark: String = "",
+    @SerializedName("image_url") val imageUrl: String,
+    @SerializedName("thumb_url") val thumbUrl: String = "",
+    @SerializedName("sort_order") val sortOrder: Int = 0
+)
+
+data class UpdateCatalogItemReq(
+    @SerializedName("product_id") val productId: String? = null,
+    @SerializedName("title") val title: String? = null,
+    @SerializedName("remark") val remark: String? = null,
+    @SerializedName("image_url") val imageUrl: String? = null,
+    @SerializedName("thumb_url") val thumbUrl: String? = null,
+    @SerializedName("sort_order") val sortOrder: Int? = null,
+    @SerializedName("status") val status: String? = null
+)
+
+data class SegmentResult(
+    @SerializedName("items") val items: List<CatalogItem> = emptyList()
+)
+
 data class StatsStock(
     @SerializedName("total_products") val totalProducts: Int = 0,
     @SerializedName("available") val available: Int = 0,

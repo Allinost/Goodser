@@ -1,5 +1,9 @@
 package com.goodser.app.ui.taxonomy
 
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -14,11 +18,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -26,7 +34,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.goodser.app.data.model.*
+import com.goodser.app.data.repository.CatalogRepository
+import com.goodser.app.data.repository.ProductRepository
 import com.goodser.app.data.repository.TaxonomyRepository
+import com.goodser.app.ui.components.ConfirmDialog
 import com.goodser.app.ui.components.EmptyState
 import com.goodser.app.ui.components.ErrorState
 import com.goodser.app.ui.components.NetworkImage
@@ -39,6 +50,7 @@ import java.util.Locale
 private fun TaxonomyScaffold(
     title: String,
     onBack: () -> Unit,
+    actions: @Composable RowScope.() -> Unit = {},
     content: @Composable (PaddingValues) -> Unit
 ) {
     Scaffold(
@@ -50,6 +62,7 @@ private fun TaxonomyScaffold(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回")
                     }
                 },
+                actions = actions,
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Surface,
                     titleContentColor = TextPrimary,
@@ -130,10 +143,16 @@ fun CatalogScreen(
     onOpenCatalog: (Catalog) -> Unit = {}
 ) {
     val repo = remember { TaxonomyRepository() }
+    val catalogRepo = remember { CatalogRepository() }
+    val scope = rememberCoroutineScope()
     var items by remember { mutableStateOf<List<Catalog>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
+    var showCreate by remember { mutableStateOf(false) }
+    var createTitle by remember { mutableStateOf("") }
+    var createRemark by remember { mutableStateOf("") }
+    var creating by remember { mutableStateOf(false) }
 
     LaunchedEffect(inventoryId, refreshKey) {
         if (inventoryId.isBlank()) return@LaunchedEffect
@@ -149,8 +168,30 @@ fun CatalogScreen(
         when {
             loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             error != null -> ErrorState(error ?: "加载失败", onRetry = { refreshKey++ }, modifier = Modifier.padding(padding))
-            items.isEmpty() -> EmptyState(title = "暂无图鉴", description = "可在 Web 端创建图鉴并切割柄图", modifier = Modifier.padding(padding))
+            items.isEmpty() -> Column(
+                modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                EmptyState(title = "暂无图鉴", description = "可以新建图鉴并上传原图", modifier = Modifier.weight(1f))
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = { showCreate = true }, shape = RoundedCornerShape(8.dp)) {
+                    Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("新建图鉴")
+                }
+            }
             else -> LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(vertical = 8.dp)) {
+                item {
+                    Button(
+                        onClick = { showCreate = true },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("新建图鉴")
+                    }
+                }
                 items(items, key = { it.id }) { c ->
                     SectionCard(modifier = Modifier.clickable { onOpenCatalog(c) }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -168,6 +209,66 @@ fun CatalogScreen(
                 }
             }
         }
+    }
+
+    if (showCreate) {
+        AlertDialog(
+            onDismissRequest = { if (!creating) showCreate = false },
+            title = { Text("新建图鉴") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = createTitle,
+                        onValueChange = { createTitle = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("标题 *") }
+                    )
+                    OutlinedTextField(
+                        value = createRemark,
+                        onValueChange = { createRemark = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2,
+                        maxLines = 3,
+                        label = { Text("备注") }
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (createTitle.isBlank() || creating) return@Button
+                        creating = true
+                        scope.launch {
+                            catalogRepo.create(inventoryId, createTitle.trim(), createRemark.trim()).fold(
+                                onSuccess = {
+                                    creating = false
+                                    showCreate = false
+                                    createTitle = ""
+                                    createRemark = ""
+                                    refreshKey++
+                                },
+                                onFailure = {
+                                    creating = false
+                                    error = it.message
+                                }
+                            )
+                        }
+                    },
+                    enabled = createTitle.isNotBlank() && !creating
+                ) {
+                    if (creating) CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = OnPrimary
+                    ) else Text("创建")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCreate = false }, enabled = !creating) { Text("取消") }
+            },
+            shape = RoundedCornerShape(12.dp)
+        )
     }
 }
 
@@ -346,15 +447,73 @@ fun CatalogDetailScreen(
     catalogId: String,
     catalogName: String,
     onBack: () -> Unit,
-    onProductClick: (String) -> Unit
+    onProductClick: (String) -> Unit,
+    onDeleted: () -> Unit = onBack
 ) {
     val repo = remember { TaxonomyRepository() }
+    val catalogRepo = remember { CatalogRepository() }
+    val productRepo = remember { ProductRepository() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var detail by remember { mutableStateOf<CatalogDetail?>(null) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var tab by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     var refreshKey by remember { mutableIntStateOf(0) }
+    var uploading by remember { mutableStateOf(false) }
+    var showDeleteCatalog by remember { mutableStateOf(false) }
+    var segmentingId by remember { mutableStateOf("") }
+    var editItem by remember { mutableStateOf<CatalogItem?>(null) }
+    var deleteItem by remember { mutableStateOf<CatalogItem?>(null) }
+    var editTitle by remember { mutableStateOf("") }
+    var editRemark by remember { mutableStateOf("") }
+    var editProductId by remember { mutableStateOf("") }
+    var editSaving by remember { mutableStateOf(false) }
+    var showProductPicker by remember { mutableStateOf(false) }
+    var productQuery by remember { mutableStateOf("") }
+    var productResults by remember { mutableStateOf<List<Product>>(emptyList()) }
+    var productLoading by remember { mutableStateOf(false) }
+
+    val uploadPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri == null || uploading) return@rememberLauncherForActivityResult
+        uploading = true
+        scope.launch {
+            catalogRepo.uploadImage(context, catalogId, uri).fold(
+                onSuccess = {
+                    uploading = false
+                    tab = 1
+                    refreshKey++
+                    Toast.makeText(context, "原图已上传", Toast.LENGTH_SHORT).show()
+                },
+                onFailure = {
+                    uploading = false
+                    Toast.makeText(context, it.message ?: "上传失败", Toast.LENGTH_LONG).show()
+                }
+            )
+        }
+    }
+
+    LaunchedEffect(showProductPicker, productQuery) {
+        if (!showProductPicker) return@LaunchedEffect
+        productLoading = true
+        val invId = detail?.inventoryId.orEmpty()
+        if (invId.isBlank()) {
+            productLoading = false
+            return@LaunchedEffect
+        }
+        productRepo.queryProductsPage(
+            QueryProductsReq(
+                inventoryId = invId,
+                keyword = productQuery.trim().ifBlank { null },
+                page = 1,
+                pageSize = 50
+            )
+        ).fold(
+            onSuccess = { productResults = it.items; productLoading = false },
+            onFailure = { productLoading = false }
+        )
+    }
 
     LaunchedEffect(catalogId, refreshKey) {
         if (catalogId.isBlank()) return@LaunchedEffect
@@ -367,7 +526,26 @@ fun CatalogDetailScreen(
     }
 
     val title = detail?.title?.ifBlank { catalogName } ?: catalogName
-    TaxonomyScaffold(title.ifBlank { "图鉴详情" }, onBack) { padding ->
+    TaxonomyScaffold(
+        title.ifBlank { "图鉴详情" },
+        onBack,
+        actions = {
+            if (uploading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp).padding(end = 4.dp),
+                    strokeWidth = 2.dp,
+                    color = Primary
+                )
+            } else {
+                IconButton(onClick = { uploadPicker.launch("image/*") }) {
+                    Icon(Icons.Default.Add, "上传原图", tint = Primary)
+                }
+            }
+            IconButton(onClick = { showDeleteCatalog = true }) {
+                Icon(Icons.Default.Delete, "删除图鉴", tint = Error)
+            }
+        }
+    ) { padding ->
         when {
             loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             error != null -> ErrorState(error ?: "加载失败", onRetry = { refreshKey++ }, modifier = Modifier.padding(padding))
@@ -467,24 +645,237 @@ fun CatalogDetailScreen(
                             }
                         } else {
                             gridItems(filteredItems, key = { it.id }) { item ->
-                                CatalogItemCard(item) {
-                                    if (item.productId.isNotBlank()) onProductClick(item.productId)
-                                }
+                                CatalogItemCard(
+                                    item = item,
+                                    onEdit = {
+                                        editItem = item
+                                        editTitle = item.title
+                                        editRemark = item.remark
+                                        editProductId = item.productId
+                                    },
+                                    onClick = {
+                                        if (item.productId.isNotBlank()) onProductClick(item.productId)
+                                    }
+                                )
                             }
                         }
                     } else {
                         gridItems(d.images, key = { it.id }) { image ->
-                            CatalogImageCard(image)
+                            CatalogImageCard(
+                                image = image,
+                                segmenting = segmentingId == image.id,
+                                onSegment = {
+                                    if (segmentingId.isNotBlank()) return@CatalogImageCard
+                                    segmentingId = image.id
+                                    scope.launch {
+                                        catalogRepo.segment(image.id).fold(
+                                            onSuccess = { result ->
+                                                segmentingId = ""
+                                                refreshKey++
+                                                Toast.makeText(
+                                                    context,
+                                                    "切割完成，新增 ${result.items.size} 个柄图",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            },
+                                            onFailure = {
+                                                segmentingId = ""
+                                                Toast.makeText(
+                                                    context,
+                                                    it.message ?: "切割失败，请检查视觉服务",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
+                                        )
+                                    }
+                                }
+                            )
                         }
                     }
                 }
             }
         }
     }
+
+    if (showDeleteCatalog) {
+        ConfirmDialog(
+            title = "删除图鉴",
+            message = "确定删除「${title.ifBlank { "该图鉴" }}」？图鉴内的原图和柄图记录都会被删除。",
+            confirmText = "删除",
+            isDestructive = true,
+            onConfirm = {
+                showDeleteCatalog = false
+                scope.launch {
+                    catalogRepo.delete(catalogId).fold(
+                        onSuccess = { onDeleted() },
+                        onFailure = { Toast.makeText(context, it.message ?: "删除失败", Toast.LENGTH_LONG).show() }
+                    )
+                }
+            },
+            onDismiss = { showDeleteCatalog = false }
+        )
+    }
+
+    if (editItem != null) {
+        AlertDialog(
+            onDismissRequest = { if (!editSaving) editItem = null },
+            title = { Text("编辑柄图") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = editTitle,
+                        onValueChange = { editTitle = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("标题") }
+                    )
+                    OutlinedTextField(
+                        value = editRemark,
+                        onValueChange = { editRemark = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2,
+                        maxLines = 4,
+                        label = { Text("说明") }
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (editProductId.isBlank()) "未关联商品" else "已关联商品 ${editProductId.take(8)}…",
+                            fontSize = 12.sp,
+                            color = TextSecondary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = {
+                            productQuery = ""
+                            showProductPicker = true
+                        }) { Text("选择商品", fontSize = 12.sp) }
+                        if (editProductId.isNotBlank()) {
+                            TextButton(onClick = { editProductId = "" }) { Text("解除", fontSize = 12.sp) }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val item = editItem ?: return@Button
+                        if (editSaving) return@Button
+                        editSaving = true
+                        scope.launch {
+                            catalogRepo.updateItem(
+                                item.id,
+                                UpdateCatalogItemReq(
+                                    title = editTitle,
+                                    remark = editRemark,
+                                    productId = editProductId
+                                )
+                            ).fold(
+                                onSuccess = {
+                                    editSaving = false
+                                    editItem = null
+                                    refreshKey++
+                                },
+                                onFailure = {
+                                    editSaving = false
+                                    Toast.makeText(context, it.message ?: "保存失败", Toast.LENGTH_LONG).show()
+                                }
+                            )
+                        }
+                    },
+                    enabled = !editSaving
+                ) {
+                    if (editSaving) CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = OnPrimary
+                    ) else Text("保存")
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        deleteItem = editItem
+                        editItem = null
+                    }, enabled = !editSaving) {
+                        Text("删除", color = Error)
+                    }
+                    TextButton(onClick = { editItem = null }, enabled = !editSaving) { Text("取消") }
+                }
+            },
+            shape = RoundedCornerShape(12.dp)
+        )
+    }
+
+    val itemToDelete = deleteItem
+    if (itemToDelete != null) {
+        ConfirmDialog(
+            title = "删除柄图",
+            message = "确定删除「${itemToDelete.title.ifBlank { "该柄图" }}」？",
+            confirmText = "删除",
+            isDestructive = true,
+            onConfirm = {
+                deleteItem = null
+                scope.launch {
+                    catalogRepo.deleteItem(itemToDelete.id).fold(
+                        onSuccess = { refreshKey++ },
+                        onFailure = { Toast.makeText(context, it.message ?: "删除失败", Toast.LENGTH_LONG).show() }
+                    )
+                }
+            },
+            onDismiss = { deleteItem = null }
+        )
+    }
+
+    if (showProductPicker) {
+        AlertDialog(
+            onDismissRequest = { showProductPicker = false },
+            title = { Text("选择关联商品") },
+            text = {
+                Column(Modifier.heightIn(max = 520.dp)) {
+                    OutlinedTextField(
+                        value = productQuery,
+                        onValueChange = { productQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = { Text("搜索商品名称、编码", fontSize = 13.sp) }
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    when {
+                        productLoading -> Box(
+                            Modifier.fillMaxWidth().height(120.dp),
+                            contentAlignment = Alignment.Center
+                        ) { CircularProgressIndicator(color = Primary) }
+                        productResults.isEmpty() -> Text("没有匹配的商品", fontSize = 13.sp, color = TextSecondary)
+                        else -> LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                            items(productResults, key = { it.id }) { product ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth()
+                                        .clickable {
+                                            editProductId = product.id
+                                            if (editTitle.isBlank()) editTitle = product.name
+                                            showProductPicker = false
+                                        }
+                                        .padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(product.name, fontSize = 13.sp, color = OnBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("${product.code} · 库存 ${product.quantity}", fontSize = 11.sp, color = TextSecondary)
+                                    }
+                                    Icon(Icons.Default.Add, null, tint = Primary, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showProductPicker = false }) { Text("关闭") } },
+            shape = RoundedCornerShape(12.dp)
+        )
+    }
 }
 
 @Composable
-private fun CatalogItemCard(item: CatalogItem, onClick: () -> Unit) {
+private fun CatalogItemCard(item: CatalogItem, onEdit: () -> Unit, onClick: () -> Unit) {
     val lines = item.remark.lineSequence().toList()
     val price = lines.firstOrNull { it.startsWith("零售价") }
     val barcode = lines.firstOrNull { it.startsWith("条码") }
@@ -495,11 +886,25 @@ private fun CatalogItemCard(item: CatalogItem, onClick: () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = Surface)
     ) {
         Column {
-            NetworkImage(
-                (item.thumbUrl.ifBlank { item.imageUrl }).ifBlank { null },
-                null,
-                Modifier.fillMaxWidth().aspectRatio(1f)
-            )
+            Box {
+                NetworkImage(
+                    (item.thumbUrl.ifBlank { item.imageUrl }).ifBlank { null },
+                    null,
+                    Modifier.fillMaxWidth().aspectRatio(1f)
+                )
+                IconButton(
+                    onClick = onEdit,
+                    modifier = Modifier.align(Alignment.TopEnd).size(32.dp)
+                        .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                ) {
+                    Icon(
+                        Icons.Default.Edit,
+                        "编辑柄图",
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
             Column(Modifier.padding(8.dp)) {
                 Text(
                     item.title.ifBlank { "未命名柄图" },
@@ -525,7 +930,7 @@ private fun CatalogItemCard(item: CatalogItem, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CatalogImageCard(image: CatalogImage) {
+private fun CatalogImageCard(image: CatalogImage, segmenting: Boolean, onSegment: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(10.dp),
@@ -533,17 +938,36 @@ private fun CatalogImageCard(image: CatalogImage) {
     ) {
         Column {
             NetworkImage(image.imageUrl.ifBlank { null }, null, Modifier.fillMaxWidth().aspectRatio(1f))
-            Text(
-                when (image.cropStatus) {
-                    "done" -> "已切割"
-                    "processing" -> "切割中"
-                    "failed" -> "切割失败"
-                    else -> "待切割"
-                },
-                fontSize = 11.sp,
-                color = TextSecondary,
-                modifier = Modifier.padding(8.dp)
-            )
+            Column(Modifier.padding(8.dp)) {
+                Text(
+                    when (image.cropStatus) {
+                        "done" -> "已切割"
+                        "processing" -> "切割中"
+                        "failed" -> "切割失败"
+                        else -> "待切割"
+                    },
+                    fontSize = 11.sp,
+                    color = TextSecondary
+                )
+                if (segmenting) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp,
+                            color = Primary
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("切割中…", fontSize = 11.sp, color = TextSecondary)
+                    }
+                } else {
+                    TextButton(
+                        onClick = onSegment,
+                        contentPadding = PaddingValues(0.dp)
+                    ) {
+                        Text("自动切割", fontSize = 12.sp)
+                    }
+                }
+            }
         }
     }
 }

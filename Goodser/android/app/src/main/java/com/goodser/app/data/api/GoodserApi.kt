@@ -247,6 +247,37 @@ interface GoodserApi {
     @GET("goodser-catalog/catalogs/{id}")
     suspend fun getCatalog(@Path("id") catalogId: String): ApiResponse<CatalogDetail>
 
+    @POST("goodser-catalog/catalogs")
+    suspend fun createCatalog(@Body req: CreateCatalogReq): ApiResponse<Catalog>
+
+    @DELETE("goodser-catalog/catalogs/{id}")
+    suspend fun deleteCatalog(@Path("id") catalogId: String): ApiResponse<Any>
+
+    @Multipart
+    @POST("goodser-catalog/catalogs/{id}/images")
+    suspend fun uploadCatalogImage(
+        @Path("id") catalogId: String,
+        @Part image: MultipartBody.Part
+    ): ApiResponse<CatalogImage>
+
+    @POST("goodser-catalog/catalog-images/{id}/segment")
+    suspend fun segmentCatalogImage(@Path("id") imageId: String): ApiResponse<SegmentResult>
+
+    @POST("goodser-catalog/catalogs/{id}/items")
+    suspend fun createCatalogItem(
+        @Path("id") catalogId: String,
+        @Body req: CreateCatalogItemReq
+    ): ApiResponse<CatalogItem>
+
+    @PUT("goodser-catalog/catalog-items/{id}")
+    suspend fun updateCatalogItem(
+        @Path("id") itemId: String,
+        @Body req: UpdateCatalogItemReq
+    ): ApiResponse<CatalogItem>
+
+    @DELETE("goodser-catalog/catalog-items/{id}")
+    suspend fun deleteCatalogItem(@Path("id") itemId: String): ApiResponse<Any>
+
     // Export
     @POST("zzz-goodser/inventories/{inventoryId}/exports/preview")
     suspend fun previewExport(
