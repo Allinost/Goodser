@@ -1125,6 +1125,13 @@ fun BundlesScreen(
                             Text("可用 ${b.availability} · ${b.status}", fontSize = 12.sp, color = TextSecondary)
                         }
                         Spacer(Modifier.height(6.dp))
+                        if (b.pool != null) {
+                            Text(
+                                "捆池 ${b.pool.name} · 成员 ${b.pool.items.size} 款",
+                                fontSize = 12.sp,
+                                color = TextSecondary
+                            )
+                        }
                         Text("主区 ${b.mainProducts.size} 款 · 副区 ${b.subProducts.size} 款", fontSize = 12.sp, color = TextSecondary)
                     }
                 }
