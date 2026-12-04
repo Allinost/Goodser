@@ -17,7 +17,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -115,27 +117,70 @@ fun ExportScreen(
                 item { StyleOptions(state, viewModel) }
 
                 item {
+                    OutlinedTextField(
+                        value = state.query,
+                        onValueChange = viewModel::setQuery,
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp),
+                        placeholder = { Text("搜索商品名称、编码、备注", fontSize = 13.sp) },
+                        leadingIcon = {
+                            Icon(Icons.Default.Search, contentDescription = null, tint = TextSecondary)
+                        },
+                        trailingIcon = {
+                            if (state.query.isNotBlank()) {
+                                IconButton(onClick = { viewModel.setQuery("") }) {
+                                    Icon(Icons.Default.Clear, contentDescription = "清空搜索", tint = TextSecondary)
+                                }
+                            }
+                        }
+                    )
+                }
+
+                item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "商品（已选 ${state.selectedCount} / ${state.rows.size}）",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                        Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { viewModel.toggleAll() }) {
-                            val allSelected = state.rows.isNotEmpty() && state.rows.all { it.selected }
-                            Text(if (allSelected) "清空" else "全选", fontSize = 12.sp)
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "商品（已选 ${state.selectedCount} / 共 ${state.rows.size}）",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = TextPrimary
+                            )
+                            if (state.query.isNotBlank()) {
+                                Text(
+                                    "筛选结果 ${state.visibleRows.size} 件",
+                                    fontSize = 11.sp,
+                                    color = TextSecondary
+                                )
+                            }
+                        }
+                        TextButton(
+                            onClick = { viewModel.toggleAll() },
+                            enabled = state.visibleRows.isNotEmpty()
+                        ) {
+                            Text(if (state.allVisibleSelected) "取消全选" else "全选", fontSize = 12.sp)
                         }
                     }
                 }
 
-                items(state.rows, key = { it.product.id }) { row ->
-                    ProductRow(
-                        row = row,
-                        onToggle = { viewModel.toggle(row.product.id) },
-                        onQuantity = { delta -> viewModel.changeQuantity(row.product.id, delta) }
-                    )
+                if (state.visibleRows.isEmpty()) {
+                    item {
+                        Text(
+                            "没有匹配的商品",
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                            fontSize = 13.sp,
+                            color = TextSecondary,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                } else {
+                    items(state.visibleRows, key = { it.product.id }) { row ->
+                        ProductRow(
+                            row = row,
+                            onToggle = { viewModel.toggle(row.product.id) },
+                            onQuantity = { delta -> viewModel.changeQuantity(row.product.id, delta) }
+                        )
+                    }
                 }
             }
         }

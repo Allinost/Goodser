@@ -36,11 +36,25 @@ data class ExportUiState(
     val submitting: Boolean = false,
     val jobStatus: String? = null,
     val resultUrl: String? = null,
-    val error: String? = null
+    val error: String? = null,
+    val query: String = ""
 ) {
     val selectedRows: List<ExportRow> get() = rows.filter { it.selected }
     val selectedCount: Int get() = selectedRows.size
     val canSubmit: Boolean get() = selectedCount > 0 && !submitting
+    val visibleRows: List<ExportRow>
+        get() {
+            val keyword = query.trim()
+            if (keyword.isBlank()) return rows
+            return rows.filter { row ->
+                val product = row.product
+                product.name.contains(keyword, ignoreCase = true) ||
+                    product.code.contains(keyword, ignoreCase = true) ||
+                    product.remark?.contains(keyword, ignoreCase = true) == true
+            }
+        }
+    val visibleSelectedCount: Int get() = visibleRows.count { it.selected }
+    val allVisibleSelected: Boolean get() = visibleRows.isNotEmpty() && visibleRows.all { it.selected }
 }
 
 class ExportViewModel @JvmOverloads constructor(
@@ -84,10 +98,20 @@ class ExportViewModel @JvmOverloads constructor(
         )
     }
 
+    fun setQuery(value: String) {
+        _state.value = _state.value.copy(query = value)
+    }
+
     fun toggleAll() {
-        val allSelected = _state.value.rows.isNotEmpty() && _state.value.rows.all { it.selected }
-        _state.value = _state.value.copy(
-            rows = _state.value.rows.map { it.copy(selected = !allSelected) },
+        val current = _state.value
+        val visible = current.visibleRows
+        if (visible.isEmpty()) return
+        val target = !current.allVisibleSelected
+        val visibleIds = visible.map { it.product.id }.toSet()
+        _state.value = current.copy(
+            rows = current.rows.map {
+                if (it.product.id in visibleIds) it.copy(selected = target) else it
+            },
             preview = null
         )
     }
