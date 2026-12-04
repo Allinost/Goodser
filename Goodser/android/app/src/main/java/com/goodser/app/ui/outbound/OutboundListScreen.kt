@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.FilterList
@@ -35,6 +36,7 @@ fun OutboundListScreen(
     onOrderClick: (String) -> Unit,
     onCreateOutbound: () -> Unit,
     onCreateReserve: () -> Unit,
+    onReturns: () -> Unit = {},
     viewModel: OutboundListViewModel = viewModel()
 ) {
     val state by viewModel.state.collectAsState()
@@ -143,7 +145,15 @@ fun OutboundListScreen(
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onReturns) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.Assignment,
+                        contentDescription = "退货单",
+                        tint = TextSecondary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
                 Button(
                     onClick = onCreateOutbound,
                     colors = ButtonDefaults.buttonColors(containerColor = Primary),

@@ -292,7 +292,8 @@ fun GoodserNavGraph() {
                         navController.navigate(Screen.OutboundDetail.createRoute(orderId))
                     },
                     onCreateOutbound = { navController.navigate(Screen.CreateOutbound.route) },
-                    onCreateReserve = { navController.navigate(Screen.CreateReserve.route) }
+                    onCreateReserve = { navController.navigate(Screen.CreateReserve.route) },
+                    onReturns = { navController.navigate(Screen.Returns.route) }
                 )
             }
             composable(
