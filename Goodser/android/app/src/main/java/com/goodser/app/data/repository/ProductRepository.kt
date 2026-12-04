@@ -19,11 +19,14 @@ open class ProductRepository {
         else throw Exception(resp.message ?: "加载商品失败")
     }
 
-    suspend fun queryProducts(req: QueryProductsReq): Result<List<Product>> = runCatching {
+    open suspend fun queryProductsPage(req: QueryProductsReq): Result<PaginatedResp<Product>> = runCatching {
         val resp = RetrofitClient.callWithFailover { it.queryProducts(req) }
-        if (resp.code == 0 && resp.data != null) resp.data.items
+        if (resp.code == 0 && resp.data != null) resp.data
         else throw Exception(resp.message ?: "搜索商品失败")
     }
+
+    suspend fun queryProducts(req: QueryProductsReq): Result<List<Product>> =
+        queryProductsPage(req).map { it.items }
 
     suspend fun create(req: CreateProductReq): Result<Product> = runCatching {
         val resp = RetrofitClient.callWithFailover { it.createProduct(req) }

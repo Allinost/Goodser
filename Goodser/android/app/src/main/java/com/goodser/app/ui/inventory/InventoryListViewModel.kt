@@ -126,7 +126,7 @@ class InventoryListViewModel : ViewModel() {
         val inv = _state.value.currentInventory ?: return
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, page = 1)
-            productRepo.queryProducts(QueryProductsReq(
+            productRepo.queryProductsPage(QueryProductsReq(
                 inventoryId = inv.id,
                 keyword = _state.value.query.ifBlank { null },
                 statusCode = _state.value.selectedStatusCode,
@@ -136,14 +136,17 @@ class InventoryListViewModel : ViewModel() {
                 characterId = _state.value.selectedCharacterId,
                 setTypeId = _state.value.selectedSetTypeId,
                 productTypeId = _state.value.selectedProductTypeId,
+                page = 1,
+                pageSize = 100,
                 sortBy = _state.value.sortBy,
                 sortOrder = _state.value.sortOrder
             )).fold(
-                onSuccess = { list ->
+                onSuccess = { page ->
                     _state.value = _state.value.copy(
-                        products = list,
-                        totalCount = list.size,
+                        products = page.items,
+                        totalCount = page.total,
                         hasMore = false,
+                        page = 1,
                         error = null,
                         loading = false
                     )
