@@ -9,9 +9,13 @@ import com.goodser.app.data.model.ExportRequest
 import com.goodser.app.data.model.ExportTemplate
 import com.goodser.app.data.model.ExportTemplateConfig
 import com.goodser.app.data.model.ExportTemplateReq
+import com.goodser.app.data.model.Dictionary
+import com.goodser.app.data.model.GoodserTag
 import com.goodser.app.data.model.Product
+import com.goodser.app.data.repository.DictionaryRepository
 import com.goodser.app.data.repository.ExportRepository
 import com.goodser.app.data.repository.ProductRepository
+import com.goodser.app.data.repository.TagRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,6 +48,21 @@ data class ExportUiState(
     val resultUrl: String? = null,
     val error: String? = null,
     val query: String = "",
+    val selectedZone: String? = null,
+    val selectedStatusCode: String? = null,
+    val selectedTagId: String? = null,
+    val selectedSeriesId: String? = null,
+    val selectedCharacterId: String? = null,
+    val selectedSetTypeId: String? = null,
+    val selectedProductTypeId: String? = null,
+    val availableZones: List<String> = emptyList(),
+    val availableStatusCodes: List<String> = emptyList(),
+    val availableTags: List<GoodserTag> = emptyList(),
+    val seriesOptions: List<Dictionary> = emptyList(),
+    val characterOptions: List<Dictionary> = emptyList(),
+    val setTypeOptions: List<Dictionary> = emptyList(),
+    val productTypeOptions: List<Dictionary> = emptyList(),
+    val showFilterPanel: Boolean = false,
     val history: List<ExportJob> = emptyList(),
     val historyLoading: Boolean = false,
     val historyError: String? = null,
@@ -60,14 +79,39 @@ data class ExportUiState(
     val visibleRows: List<ExportRow>
         get() {
             val keyword = query.trim()
-            if (keyword.isBlank()) return rows
+            if (!hasActiveFilters && keyword.isBlank()) return rows
             return rows.filter { row ->
-                val product = row.product
-                product.name.contains(keyword, ignoreCase = true) ||
-                    product.code.contains(keyword, ignoreCase = true) ||
-                    product.remark?.contains(keyword, ignoreCase = true) == true
+                val p = row.product
+                val keywordMatch = keyword.isBlank() ||
+                    p.name.contains(keyword, ignoreCase = true) ||
+                    p.code.contains(keyword, ignoreCase = true) ||
+                    p.remark?.contains(keyword, ignoreCase = true) == true
+                val zoneMatch = selectedZone == null || p.mainZone == selectedZone!!.take(1)
+                val statusMatch = selectedStatusCode == null || p.statusCode == selectedStatusCode
+                val tagMatch = selectedTagId == null || p.tags?.contains(selectedTagId) == true
+                val seriesMatch = selectedSeriesId == null || p.seriesId == selectedSeriesId
+                val characterMatch = selectedCharacterId == null ||
+                    p.characterIds?.contains(selectedCharacterId) == true
+                val setTypeMatch = selectedSetTypeId == null || p.setTypeId == selectedSetTypeId
+                val productTypeMatch = selectedProductTypeId == null || p.productTypeId == selectedProductTypeId
+                keywordMatch && zoneMatch && statusMatch && tagMatch &&
+                    seriesMatch && characterMatch && setTypeMatch && productTypeMatch
             }
         }
+    val hasActiveFilters: Boolean
+        get() = selectedZone != null || selectedStatusCode != null || selectedTagId != null ||
+            selectedSeriesId != null || selectedCharacterId != null ||
+            selectedSetTypeId != null || selectedProductTypeId != null
+    val activeFilterCount: Int
+        get() = listOf(
+            selectedZone != null,
+            selectedStatusCode != null,
+            selectedTagId != null,
+            selectedSeriesId != null,
+            selectedCharacterId != null,
+            selectedSetTypeId != null,
+            selectedProductTypeId != null
+        ).count { it }
     val visibleSelectedCount: Int get() = visibleRows.count { it.selected }
     val allVisibleSelected: Boolean get() = visibleRows.isNotEmpty() && visibleRows.all { it.selected }
 }
@@ -75,6 +119,8 @@ data class ExportUiState(
 class ExportViewModel @JvmOverloads constructor(
     private val exportRepo: ExportRepository = ExportRepository(),
     private val productRepo: ProductRepository = ProductRepository(),
+    private val tagRepo: TagRepository = TagRepository(),
+    private val dictionaryRepo: DictionaryRepository = DictionaryRepository(),
 ) : ViewModel() {
     private val _state = MutableStateFlow(ExportUiState())
     val state: StateFlow<ExportUiState> = _state
@@ -103,8 +149,17 @@ class ExportViewModel @JvmOverloads constructor(
                     _state.value = _state.value.copy(
                         loading = false,
                         rows = products.map { ExportRow(product = it) },
+                        availableZones = products.map { it.mainZone }
+                            .filter { it.isNotBlank() }
+                            .distinct()
+                            .sorted(),
+                        availableStatusCodes = products.map { it.statusCode }
+                            .filter { it.isNotBlank() }
+                            .distinct()
+                            .sorted(),
                         error = null
                     )
+                    loadFilterOptions()
                 },
                 onFailure = { err ->
                     _state.value = _state.value.copy(loading = false, error = err.message ?: "加载商品失败")
@@ -138,6 +193,90 @@ class ExportViewModel @JvmOverloads constructor(
 
     fun setQuery(value: String) {
         _state.value = _state.value.copy(query = value)
+    }
+
+    fun loadFilterOptions() {
+        if (_state.value.inventoryId.isBlank()) return
+        viewModelScope.launch {
+            val tags = tagRepo.loadTags().getOrNull().orEmpty()
+            val series = dictionaryRepo.load("series").getOrNull().orEmpty()
+            val characters = dictionaryRepo.load("character").getOrNull().orEmpty()
+            val setTypes = dictionaryRepo.load("set_type").getOrNull().orEmpty()
+            val productTypes = dictionaryRepo.load("product_type").getOrNull().orEmpty()
+            _state.value = _state.value.copy(
+                availableTags = tags,
+                seriesOptions = series,
+                characterOptions = characters,
+                setTypeOptions = setTypes,
+                productTypeOptions = productTypes
+            )
+        }
+    }
+
+    fun toggleFilterPanel() {
+        _state.value = _state.value.copy(showFilterPanel = !_state.value.showFilterPanel)
+    }
+
+    fun setZoneFilter(value: String?) {
+        _state.value = _state.value.copy(
+            selectedZone = value?.takeIf { it.isNotBlank() },
+            preview = null
+        )
+    }
+
+    fun setStatusCodeFilter(value: String?) {
+        _state.value = _state.value.copy(
+            selectedStatusCode = value?.takeIf { it.isNotBlank() },
+            preview = null
+        )
+    }
+
+    fun setTagFilter(value: String?) {
+        _state.value = _state.value.copy(
+            selectedTagId = value?.takeIf { it.isNotBlank() },
+            preview = null
+        )
+    }
+
+    fun setSeriesFilter(value: String?) {
+        _state.value = _state.value.copy(
+            selectedSeriesId = value?.takeIf { it.isNotBlank() },
+            preview = null
+        )
+    }
+
+    fun setCharacterFilter(value: String?) {
+        _state.value = _state.value.copy(
+            selectedCharacterId = value?.takeIf { it.isNotBlank() },
+            preview = null
+        )
+    }
+
+    fun setSetTypeFilter(value: String?) {
+        _state.value = _state.value.copy(
+            selectedSetTypeId = value?.takeIf { it.isNotBlank() },
+            preview = null
+        )
+    }
+
+    fun setProductTypeFilter(value: String?) {
+        _state.value = _state.value.copy(
+            selectedProductTypeId = value?.takeIf { it.isNotBlank() },
+            preview = null
+        )
+    }
+
+    fun clearFilters() {
+        _state.value = _state.value.copy(
+            selectedZone = null,
+            selectedStatusCode = null,
+            selectedTagId = null,
+            selectedSeriesId = null,
+            selectedCharacterId = null,
+            selectedSetTypeId = null,
+            selectedProductTypeId = null,
+            preview = null
+        )
     }
 
     fun toggleAll() {

@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -144,36 +145,58 @@ fun ExportScreen(
                 item { StyleOptions(state, viewModel) }
 
                 item {
-                    OutlinedTextField(
-                        value = state.query,
-                        onValueChange = viewModel::setQuery,
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(10.dp),
-                        placeholder = { Text("搜索商品名称、编码、备注", fontSize = 13.sp) },
-                        leadingIcon = {
-                            Icon(Icons.Default.Search, contentDescription = null, tint = TextSecondary)
-                        },
-                        trailingIcon = {
-                            if (state.query.isNotBlank()) {
-                                IconButton(onClick = { viewModel.setQuery("") }) {
-                                    Icon(Icons.Default.Clear, contentDescription = "清空搜索", tint = TextSecondary)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = state.query,
+                            onValueChange = viewModel::setQuery,
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            shape = RoundedCornerShape(10.dp),
+                            placeholder = { Text("搜索商品名称、编码、备注", fontSize = 13.sp) },
+                            leadingIcon = {
+                                Icon(Icons.Default.Search, contentDescription = null, tint = TextSecondary)
+                            },
+                            trailingIcon = {
+                                if (state.query.isNotBlank()) {
+                                    IconButton(onClick = { viewModel.setQuery("") }) {
+                                        Icon(Icons.Default.Clear, contentDescription = "清空搜索", tint = TextSecondary)
+                                    }
                                 }
                             }
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        OutlinedButton(
+                            onClick = { viewModel.toggleFilterPanel() },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.FilterList,
+                                contentDescription = "筛选",
+                                modifier = Modifier.size(18.dp)
+                            )
+                            if (state.activeFilterCount > 0) {
+                                Spacer(Modifier.width(4.dp))
+                                Text("${state.activeFilterCount}", fontSize = 12.sp)
+                            }
                         }
-                    )
+                    }
+                }
+
+                if (state.showFilterPanel) {
+                    item { ExportFilterPanel(state, viewModel) }
                 }
 
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                "商品（已选 ${state.selectedCount} / 共 ${state.rows.size}）",
+                                "商品（已选 ${state.selectedCount} / 可见 ${state.visibleRows.size} / 共 ${state.rows.size}）",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = TextPrimary
                             )
-                            if (state.query.isNotBlank()) {
+                            if (state.query.isNotBlank() || state.hasActiveFilters) {
                                 Text(
                                     "筛选结果 ${state.visibleRows.size} 件",
                                     fontSize = 11.sp,
@@ -453,6 +476,88 @@ private fun ExportHistoryRow(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ExportFilterPanel(
+    state: ExportUiState,
+    viewModel: ExportViewModel
+) {
+    val tagLabel = state.availableTags.firstOrNull { it.id == state.selectedTagId }?.name ?: "全部标签"
+    val seriesLabel = state.seriesOptions.firstOrNull { it.id == state.selectedSeriesId }?.name ?: "全部系列"
+    val characterLabel = state.characterOptions.firstOrNull { it.id == state.selectedCharacterId }?.name ?: "全部角色"
+    val setTypeLabel = state.setTypeOptions.firstOrNull { it.id == state.selectedSetTypeId }?.name ?: "全部套装"
+    val productTypeLabel = state.productTypeOptions.firstOrNull { it.id == state.selectedProductTypeId }?.name ?: "全部类型"
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = Surface)
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("筛选", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                Spacer(Modifier.weight(1f))
+                if (state.activeFilterCount > 0) {
+                    Text("已选 ${state.activeFilterCount} 项", fontSize = 11.sp, color = Primary)
+                    Spacer(Modifier.width(8.dp))
+                }
+                TextButton(onClick = { viewModel.clearFilters() }, enabled = state.activeFilterCount > 0) {
+                    Text("清除", fontSize = 12.sp)
+                }
+            }
+
+            CompactDropdown(
+                label = "区域",
+                value = state.selectedZone ?: "全部区域",
+                options = listOf("" to "全部区域") + state.availableZones.map { it to it },
+                onSelect = viewModel::setZoneFilter,
+                modifier = Modifier.fillMaxWidth()
+            )
+            CompactDropdown(
+                label = "状态编码",
+                value = state.selectedStatusCode ?: "全部状态",
+                options = listOf("" to "全部状态") + state.availableStatusCodes.map { it to it },
+                onSelect = viewModel::setStatusCodeFilter,
+                modifier = Modifier.fillMaxWidth()
+            )
+            CompactDropdown(
+                label = "标签",
+                value = tagLabel,
+                options = listOf("" to "全部标签") + state.availableTags.map { it.id to it.name },
+                onSelect = viewModel::setTagFilter,
+                modifier = Modifier.fillMaxWidth()
+            )
+            CompactDropdown(
+                label = "系列",
+                value = seriesLabel,
+                options = listOf("" to "全部系列") + state.seriesOptions.map { it.id to it.name },
+                onSelect = viewModel::setSeriesFilter,
+                modifier = Modifier.fillMaxWidth()
+            )
+            CompactDropdown(
+                label = "角色",
+                value = characterLabel,
+                options = listOf("" to "全部角色") + state.characterOptions.map { it.id to it.name },
+                onSelect = viewModel::setCharacterFilter,
+                modifier = Modifier.fillMaxWidth()
+            )
+            CompactDropdown(
+                label = "套装类型",
+                value = setTypeLabel,
+                options = listOf("" to "全部套装") + state.setTypeOptions.map { it.id to it.name },
+                onSelect = viewModel::setSetTypeFilter,
+                modifier = Modifier.fillMaxWidth()
+            )
+            CompactDropdown(
+                label = "商品类型",
+                value = productTypeLabel,
+                options = listOf("" to "全部类型") + state.productTypeOptions.map { it.id to it.name },
+                onSelect = viewModel::setProductTypeFilter,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }

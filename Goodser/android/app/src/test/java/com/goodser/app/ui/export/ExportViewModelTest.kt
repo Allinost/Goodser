@@ -68,6 +68,31 @@ class ExportViewModelTest {
     }
 
     @Test
+    fun `filters narrow visible rows`() = runTest(main.dispatcher) {
+        val items = listOf(
+            product("p1", "A").copy(seriesId = "s1", statusCode = "A"),
+            product("p2", "B").copy(seriesId = "s2", statusCode = "A"),
+            product("p3", "C").copy(seriesId = "s1", statusCode = "B")
+        )
+        val viewModel = ExportViewModel(FakeExportRepository(), FakeProductRepository(items))
+
+        viewModel.load("inv-1")
+        advanceUntilIdle()
+
+        viewModel.setSeriesFilter("s1")
+        assertEquals(2, viewModel.state.value.visibleRows.size)
+
+        viewModel.setStatusCodeFilter("B")
+        assertEquals(1, viewModel.state.value.visibleRows.size)
+        assertEquals("p3", viewModel.state.value.visibleRows.first().product.id)
+
+        viewModel.clearFilters()
+        viewModel.setQuery("B")
+        assertEquals(1, viewModel.state.value.visibleRows.size)
+        assertEquals("p2", viewModel.state.value.visibleRows.first().product.id)
+    }
+
+    @Test
     fun `apply template updates style options`() = runTest(main.dispatcher) {
         val repo = FakeExportRepository().apply {
             templateList = listOf(
