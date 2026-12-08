@@ -38,7 +38,9 @@ fun LoginScreen(
     var testing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        (RetrofitClient.currentServerUrl.value ?: tokenManager.getActiveServerUrl())?.let { serverUrl = it }
+        (RetrofitClient.currentServerUrl.value
+            ?: tokenManager.getSavedCurrentServerUrl()
+            ?: tokenManager.getActiveServerUrl())?.let { serverUrl = it }
         tokenManager.getRememberMe().let { rm ->
             rememberMe = rm
             if (rm) {

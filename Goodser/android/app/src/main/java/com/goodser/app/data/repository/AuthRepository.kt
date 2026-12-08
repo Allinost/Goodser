@@ -10,6 +10,7 @@ class AuthRepository(private val tokenManager: TokenManager) {
         if (resp.code == 0 && resp.data != null) {
             tokenManager.saveTokens(resp.data.accessToken, resp.data.refreshToken)
             tokenManager.saveUsername(resp.data.username ?: username)
+            RetrofitClient.onAuthenticated()
             resp.data
         } else {
             throw Exception(resp.message ?: "登录失败")
@@ -20,6 +21,7 @@ class AuthRepository(private val tokenManager: TokenManager) {
         val resp = RetrofitClient.callAuthWithFailover { it.register(RegisterRequest(username, password, nickname)) }
         if (resp.code == 0 && resp.data != null) {
             tokenManager.saveTokens(resp.data.accessToken, resp.data.refreshToken)
+            RetrofitClient.onAuthenticated()
             resp.data
         } else {
             throw Exception(resp.message ?: "注册失败")
@@ -34,7 +36,7 @@ class AuthRepository(private val tokenManager: TokenManager) {
 
     suspend fun logout() {
         runCatching { RetrofitClient.callAuthWithFailover { it.logout() } }
-        tokenManager.clear()
+        tokenManager.clearTokens()
     }
 
     suspend fun isLoggedIn(): Boolean = tokenManager.getAccessToken() != null

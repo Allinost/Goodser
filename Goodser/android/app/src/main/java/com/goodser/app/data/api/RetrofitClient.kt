@@ -1,9 +1,11 @@
 package com.goodser.app.data.api
 
 import android.util.Log
+import com.goodser.app.data.model.TokenPair
 import com.goodser.app.util.ServerUrlUtils
 import com.goodser.app.util.TokenManager
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,10 +14,16 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.Authenticator
+import okhttp3.HttpUrl
 import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import okhttp3.logging.HttpLoggingInterceptor
+import org.json.JSONObject
 import retrofit2.HttpException
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -53,6 +61,7 @@ object RetrofitClient {
             .writeTimeout(60, TimeUnit.SECONDS)
             .addInterceptor(authInterceptor())
             .addInterceptor(loggingInterceptor)
+            .authenticator(tokenAuthenticator)
             .build()
     }
 
@@ -63,6 +72,49 @@ object RetrofitClient {
             .connectTimeout(PROBE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .readTimeout(PROBE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .build()
+    }
+
+    /** 刷新令牌和自动重登专用客户端，避免触发 401 重试逻辑造成递归。 */
+    private val authClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .dns(FallbackDns)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .build()
+    }
+
+    private val authLock = Any()
+    private val sessionExpiredNotified = AtomicBoolean(false)
+    private val jsonMediaType = "application/json".toMediaType()
+
+    private val tokenAuthenticator = Authenticator { _, response ->
+        val requestUrl = response.request.url
+        // 登录相关接口自身返回 401 时不再重试
+        if (requestUrl.encodedPath.contains("/auth/")) return@Authenticator null
+        // 同一请求最多重试两次，避免死循环
+        if (responseCount(response) >= 2) return@Authenticator null
+
+        synchronized(authLock) {
+            val failedToken = response.request.header("Authorization")
+                ?.removePrefix("Bearer ")
+                ?.trim()
+            val storedToken = runBlocking { tokenManager?.getAccessToken() }
+            if (!storedToken.isNullOrBlank() && storedToken != failedToken) {
+                // 其它并发请求已经刷新过令牌
+                return@synchronized response.request.newBuilder()
+                    .header("Authorization", "Bearer $storedToken")
+                    .build()
+            }
+            val newToken = refreshOrRelogin(apiBaseFrom(requestUrl))
+            if (newToken != null) {
+                sessionExpiredNotified.set(false)
+                return@synchronized response.request.newBuilder()
+                    .header("Authorization", "Bearer $newToken")
+                    .build()
+            }
+            notifySessionExpired()
+            null
+        }
     }
 
     private fun authInterceptor() = Interceptor { chain ->
@@ -146,6 +198,7 @@ object RetrofitClient {
             if (probe(url)) {
                 _currentServerUrl.value = url
                 _serversExhausted.value = false
+                manager.saveCurrentServerUrl(url)
                 Log.i("RetrofitClient", "当前生效服务器: $url")
                 return@withLock url
             }
@@ -193,6 +246,111 @@ object RetrofitClient {
         }
     }
 
+    private fun responseCount(response: Response): Int {
+        var count = 1
+        var prior = response.priorResponse
+        while (prior != null) {
+            count++
+            prior = prior.priorResponse
+        }
+        return count
+    }
+
+    /** 从任意请求地址推导出服务器 API 根地址。 */
+    private fun apiBaseFrom(url: HttpUrl): String {
+        val path = url.encodedPath
+        val marker = "/api/v1/"
+        val idx = path.indexOf(marker)
+        val origin = "${url.scheme}://${url.host}:${url.port}"
+        return if (idx >= 0) {
+            origin + path.substring(0, idx) + marker
+        } else {
+            ServerUrlUtils.apiBase(origin)
+        }
+    }
+
+    /** 401 后先尝试 refresh token，再按“记住密码”自动重新登录。 */
+    private fun refreshOrRelogin(baseUrl: String): String? {
+        val manager = tokenManager ?: return null
+        val refreshToken = runBlocking { manager.getRefreshToken() }
+        if (!refreshToken.isNullOrBlank()) {
+            val body = JSONObject().put("refresh_token", refreshToken).toString()
+            val pair = postAuthJson("${baseUrl}auth/refresh", body)
+            if (pair != null) {
+                runBlocking { manager.saveTokens(pair.accessToken, pair.refreshToken) }
+                Log.i("RetrofitClient", "刷新令牌成功")
+                return pair.accessToken
+            }
+            Log.w("RetrofitClient", "刷新令牌失败，尝试自动重登")
+        }
+
+        val rememberMe = runBlocking { manager.getRememberMe() }
+        val username = runBlocking { manager.getUsername() }
+        val password = runBlocking { manager.getPassword() }
+        if (rememberMe && !username.isNullOrBlank() && !password.isNullOrBlank()) {
+            val body = JSONObject()
+                .put("username", username)
+                .put("password", password)
+                .toString()
+            val pair = postAuthJson("${baseUrl}auth/login", body)
+            if (pair != null) {
+                runBlocking { manager.saveTokens(pair.accessToken, pair.refreshToken) }
+                Log.i("RetrofitClient", "自动重新登录成功")
+                return pair.accessToken
+            }
+            Log.w("RetrofitClient", "自动重新登录失败")
+        }
+        return null
+    }
+
+    private fun postAuthJson(url: String, body: String): TokenPair? {
+        return try {
+            val request = Request.Builder()
+                .url(url)
+                .post(body.toRequestBody(jsonMediaType))
+                .build()
+            authClient.newCall(request).execute().use { resp ->
+                val text = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) {
+                    Log.w("RetrofitClient", "认证接口 $url 返回 HTTP ${resp.code}: $text")
+                    return null
+                }
+                val json = JSONObject(text)
+                if (json.optInt("code", -1) != 0) {
+                    Log.w(
+                        "RetrofitClient",
+                        "认证接口 $url 返回 code=${json.optInt("code")} message=${json.optString("message")}"
+                    )
+                    return null
+                }
+                val data = json.optJSONObject("data") ?: return null
+                val access = data.optString("access_token")
+                val refresh = data.optString("refresh_token")
+                if (access.isBlank() || refresh.isBlank()) {
+                    null
+                } else {
+                    TokenPair(access, refresh, null, null, null)
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("RetrofitClient", "认证接口 $url 请求失败: ${e.message}")
+            null
+        }
+    }
+
+    /** 自动刷新和自动重登都失败时，通知界面回到登录页。 */
+    private fun notifySessionExpired() {
+        if (!sessionExpiredNotified.compareAndSet(false, true)) return
+        Log.w("RetrofitClient", "登录状态失效，自动刷新和自动重登均失败")
+        runBlocking { tokenManager?.clearTokens() }
+        SessionEvents.notifyExpired()
+    }
+
+    /** 手动登录或注册成功后重置失效标记。 */
+    fun onAuthenticated() {
+        sessionExpiredNotified.set(false)
+    }
+
     private fun isUnreachable(e: Throwable): Boolean {
         return e is IOException || (e is HttpException && e.code() >= 500)
     }
@@ -223,6 +381,7 @@ object RetrofitClient {
                     val result = block(ServerUrlUtils.apiBase(url))
                     _currentServerUrl.value = url
                     _serversExhausted.value = false
+                    manager.saveCurrentServerUrl(url)
                     Log.i("RetrofitClient", "已切换到服务器: $url")
                     return result
                 } catch (e2: Exception) {

@@ -24,6 +24,7 @@ class TokenManager(private val context: Context) {
         private val PASSWORD = stringPreferencesKey("password")
         private val SERVER_URL = stringPreferencesKey("server_url")
         private val SERVER_LIST = stringPreferencesKey("server_list")
+        private val CURRENT_SERVER_URL = stringPreferencesKey("current_server_url")
         private val REMEMBER_ME = booleanPreferencesKey("remember_me")
         private val LAST_SYNC_TIME = stringPreferencesKey("last_sync_time")
         private val LAST_SYNC_DETAIL = stringPreferencesKey("last_sync_detail")
@@ -85,6 +86,15 @@ class TokenManager(private val context: Context) {
 
     suspend fun getActiveServerUrls(): List<String> {
         return getServerList().filter { it.active }.sortedBy { it.order }.map { it.url }
+    }
+
+    /** 最近一次成功连接并生效的服务器地址，用于本地记忆和登录页预填。 */
+    suspend fun getSavedCurrentServerUrl(): String? {
+        return context.dataStore.data.first()[CURRENT_SERVER_URL]
+    }
+
+    suspend fun saveCurrentServerUrl(url: String) {
+        context.dataStore.edit { it[CURRENT_SERVER_URL] = url }
     }
 
     suspend fun saveServerList(list: List<ServerEntry>) {
@@ -174,6 +184,14 @@ class TokenManager(private val context: Context) {
             android.util.Log.e("TokenManager", "解析服务器列表失败", e)
         }
         return result.sortedBy { it.order }
+    }
+
+    /** 只清除登录令牌，保留服务器列表、记住的账号密码和本地配置。 */
+    suspend fun clearTokens() {
+        context.dataStore.edit {
+            it.remove(ACCESS_TOKEN)
+            it.remove(REFRESH_TOKEN)
+        }
     }
 
     suspend fun clear() {

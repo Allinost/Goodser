@@ -14,6 +14,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.goodser.app.data.api.RetrofitClient
+import com.goodser.app.data.api.SessionEvents
 import com.goodser.app.ui.AppViewModel
 import com.goodser.app.ui.auth.LoginScreen
 import com.goodser.app.ui.auth.RegisterScreen
@@ -63,6 +64,16 @@ fun GoodserNavGraph() {
     val ready = startDest != null
 
     if (!ready) return
+
+    LaunchedEffect(Unit) {
+        SessionEvents.expired.collect { message ->
+            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+            navController.navigate(Screen.Login.route) {
+                popUpTo(0) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
 
     Scaffold(
         bottomBar = {

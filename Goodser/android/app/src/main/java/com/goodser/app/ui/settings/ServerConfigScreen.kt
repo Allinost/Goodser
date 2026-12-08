@@ -41,11 +41,13 @@ fun ServerConfigScreen(onBack: () -> Unit) {
     var testingId by remember { mutableStateOf<String?>(null) }
     var testResult by remember { mutableStateOf<Pair<String, String>?>(null) }
     var checking by remember { mutableStateOf(false) }
+    var savedUrl by remember { mutableStateOf<String?>(null) }
     val currentUrl by RetrofitClient.currentServerUrl.collectAsState()
     val exhausted by RetrofitClient.serversExhausted.collectAsState()
 
     LaunchedEffect(Unit) {
         servers = tokenManager.getServerList()
+        savedUrl = tokenManager.getSavedCurrentServerUrl()
     }
 
     suspend fun applyListChange() {
@@ -103,6 +105,7 @@ fun ServerConfigScreen(onBack: () -> Unit) {
                 item {
                     CurrentServerBanner(
                         currentUrl = currentUrl,
+                        savedUrl = savedUrl,
                         exhausted = exhausted,
                         checking = checking,
                         onRefresh = { recheck() }
@@ -268,6 +271,7 @@ private fun ServerCard(
 @Composable
 private fun CurrentServerBanner(
     currentUrl: String?,
+    savedUrl: String?,
     exhausted: Boolean,
     checking: Boolean,
     onRefresh: () -> Unit
@@ -288,6 +292,7 @@ private fun CurrentServerBanner(
                         checking -> "正在按顺序检测..."
                         currentUrl != null -> currentUrl
                         exhausted -> "无可用服务器"
+                        savedUrl != null -> "上次使用：$savedUrl"
                         else -> "尚未检测"
                     },
                     fontSize = 13.sp,
