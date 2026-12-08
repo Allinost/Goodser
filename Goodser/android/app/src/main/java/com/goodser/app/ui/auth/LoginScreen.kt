@@ -38,7 +38,7 @@ fun LoginScreen(
     var testing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        tokenManager.getActiveServerUrl()?.let { serverUrl = it }
+        (RetrofitClient.currentServerUrl.value ?: tokenManager.getActiveServerUrl())?.let { serverUrl = it }
         tokenManager.getRememberMe().let { rm ->
             rememberMe = rm
             if (rm) {
@@ -76,18 +76,7 @@ fun LoginScreen(
                 onClick = {
                     scope.launch {
                         testing = true; error = null
-                        try {
-                            val url = serverUrl.trimEnd('/')
-                            val request = okhttp3.Request.Builder().url(url).build()
-                            val resp = okhttp3.OkHttpClient.Builder()
-                                .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
-                                .readTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
-                                .build().newCall(request).execute()
-                            error = if (resp.isSuccessful) "连接成功" else "服务器响应 ${resp.code}"
-                            resp.close()
-                        } catch (e: Exception) {
-                            error = "连接失败: ${e.message}"
-                        }
+                        error = RetrofitClient.testConnection(serverUrl)
                         testing = false
                     }
                 },
@@ -123,7 +112,7 @@ fun LoginScreen(
 
         if (error != null) {
             Spacer(Modifier.height(8.dp))
-            Text(error!!, color = if (error == "连接成功") Success else Error, fontSize = 13.sp)
+            Text(error!!, color = if (error!!.startsWith("连接成功")) Success else Error, fontSize = 13.sp)
         }
         Spacer(Modifier.height(24.dp))
         Button(
@@ -158,8 +147,7 @@ fun LoginScreen(
 }
 
 private suspend fun saveServerUrl(tokenManager: TokenManager, url: String) {
-    val list = tokenManager.getServerList()
-    if (list.none { it.url == url }) {
-        tokenManager.addServer(url)
-    }
+    // 登录页输入的地址保存到服务器列表，并放到最前面，便于本次登录优先使用
+    tokenManager.addServer(url, prioritize = true)
+    RetrofitClient.checkServers(force = true)
 }

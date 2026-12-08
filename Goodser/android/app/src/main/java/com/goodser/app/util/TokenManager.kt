@@ -100,11 +100,28 @@ class TokenManager(private val context: Context) {
         context.dataStore.edit { it[SERVER_LIST] = json.toString() }
     }
 
-    suspend fun addServer(url: String) {
-        val list = getServerList().toMutableList()
-        val maxOrder = list.maxOfOrNull { it.order } ?: -1
-        val hasActive = list.any { it.active }
-        list.add(ServerEntry(url = url, active = !hasActive, order = maxOrder + 1))
+    /**
+     * 添加或更新服务器。
+     * @param prioritize 为 true 时放到列表最前面（登录页保存地址时使用）。
+     */
+    suspend fun addServer(url: String, prioritize: Boolean = false) {
+        val normalized = ServerUrlUtils.normalizeInput(url)
+        if (normalized.isEmpty() || normalized.endsWith("://")) return
+        val list = getServerList().sortedBy { it.order }.toMutableList()
+        val existingIndex = list.indexOfFirst { ServerUrlUtils.same(it.url, normalized) }
+        if (existingIndex >= 0) {
+            if (prioritize) {
+                val entry = list.removeAt(existingIndex).copy(url = normalized, active = true)
+                list.add(0, entry)
+            } else {
+                list[existingIndex] = list[existingIndex].copy(url = normalized, active = true)
+            }
+        } else if (prioritize) {
+            list.add(0, ServerEntry(url = normalized, active = true))
+        } else {
+            list.add(ServerEntry(url = normalized, active = true))
+        }
+        list.forEachIndexed { i, entry -> list[i] = entry.copy(order = i) }
         saveServerList(list)
     }
 
@@ -121,6 +138,8 @@ class TokenManager(private val context: Context) {
         val list = getServerList().toMutableList()
         val idx = list.indexOfFirst { it.id == id }
         if (idx == -1) return
+        // 至少保留一个启用中的服务器
+        if (list[idx].active && list.count { it.active } <= 1) return
         list[idx] = list[idx].copy(active = !list[idx].active)
         saveServerList(list)
     }

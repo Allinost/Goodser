@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import com.goodser.app.data.api.RetrofitClient
 import com.goodser.app.data.model.ServerEntry
 import com.goodser.app.ui.theme.*
+import com.goodser.app.util.ServerUrlUtils
 import com.goodser.app.util.TokenManager
 import kotlinx.coroutines.launch
 
@@ -38,9 +40,27 @@ fun ServerConfigScreen(onBack: () -> Unit) {
     var showAddDialog by remember { mutableStateOf(false) }
     var testingId by remember { mutableStateOf<String?>(null) }
     var testResult by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    val currentUrl by RetrofitClient.currentServerUrl.collectAsState()
+    val exhausted by RetrofitClient.serversExhausted.collectAsState()
 
     LaunchedEffect(Unit) {
         servers = tokenManager.getServerList()
+    }
+
+    suspend fun applyListChange() {
+        checking = true
+        RetrofitClient.onServerListChanged()
+        servers = tokenManager.getServerList()
+        checking = false
+    }
+
+    fun recheck() {
+        scope.launch {
+            checking = true
+            RetrofitClient.refreshServers()
+            checking = false
+        }
     }
 
     Scaffold(
@@ -49,6 +69,13 @@ fun ServerConfigScreen(onBack: () -> Unit) {
                 title = { Text("服务器配置") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") } },
                 actions = {
+                    IconButton(onClick = { recheck() }, enabled = !checking) {
+                        if (checking) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Default.Refresh, "重新检测", tint = TextPrimary)
+                        }
+                    }
                     IconButton(onClick = { showAddDialog = true }) {
                         Icon(Icons.Default.Add, "添加", tint = TextPrimary)
                     }
@@ -73,63 +100,52 @@ fun ServerConfigScreen(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxSize().padding(padding).background(Background).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                item {
+                    CurrentServerBanner(
+                        currentUrl = currentUrl,
+                        exhausted = exhausted,
+                        checking = checking,
+                        onRefresh = { recheck() }
+                    )
+                }
                 itemsIndexed(servers, key = { _, s -> s.id }) { index, server ->
                     ServerCard(
                         server = server,
                         isFirst = index == 0,
                         isLast = index == servers.size - 1,
+                        isCurrent = ServerUrlUtils.same(server.url, currentUrl),
                         testing = testingId == server.id,
                         testResult = testResult?.let { if (it.first == server.id) it.second else null },
                         onToggle = {
                             scope.launch {
                                 tokenManager.toggleServer(server.id)
-                                servers = tokenManager.getServerList()
+                                applyListChange()
                             }
                         },
                         onMoveUp = {
                             scope.launch {
                                 tokenManager.reorderServer(server.id, up = true)
-                                servers = tokenManager.getServerList()
+                                applyListChange()
                             }
                         },
                         onMoveDown = {
                             scope.launch {
                                 tokenManager.reorderServer(server.id, up = false)
-                                servers = tokenManager.getServerList()
+                                applyListChange()
                             }
                         },
                         onTest = {
                             scope.launch {
                                 testingId = server.id; testResult = null
-                                try {
-                                    val base = server.url.trimEnd('/')
-                                    val pingUrl = when {
-                                        base.endsWith("/api/v1") -> "$base/health/ping"
-                                        base.endsWith("/api") -> "$base/v1/health/ping"
-                                        else -> "$base/api/v1/health/ping"
-                                    }
-                                    val message = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                        val request = okhttp3.Request.Builder().url(pingUrl).build()
-                                        val resp = okhttp3.OkHttpClient.Builder()
-                                            .dns(com.goodser.app.data.api.FallbackDns)
-                                            .connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
-                                            .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
-                                            .build().newCall(request).execute()
-                                        val text = if (resp.isSuccessful) "连接成功" else "响应 ${resp.code}"
-                                        resp.close()
-                                        text
-                                    }
-                                    testResult = server.id to message
-                                } catch (e: Exception) {
-                                    testResult = server.id to "连接失败: ${e.message ?: e.javaClass.simpleName}"
-                                }
+                                val message = RetrofitClient.testConnection(server.url)
+                                testResult = server.id to message
                                 testingId = null
                             }
                         },
                         onDelete = {
                             scope.launch {
                                 tokenManager.removeServer(server.id)
-                                servers = tokenManager.getServerList()
+                                applyListChange()
                             }
                         }
                     )
@@ -161,7 +177,7 @@ fun ServerConfigScreen(onBack: () -> Unit) {
                             showAddDialog = false
                             scope.launch {
                                 tokenManager.addServer(newUrl)
-                                servers = tokenManager.getServerList()
+                                applyListChange()
                             }
                         }
                     },
@@ -178,6 +194,7 @@ private fun ServerCard(
     server: ServerEntry,
     isFirst: Boolean,
     isLast: Boolean,
+    isCurrent: Boolean,
     testing: Boolean,
     testResult: String?,
     onToggle: () -> Unit,
@@ -191,7 +208,21 @@ private fun ServerCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(server.url, fontSize = 14.sp, color = OnBackground, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("#${server.order + 1} ${if (server.active) "启用" else "停用"}", fontSize = 11.sp, color = if (server.active) Success else TextSecondary)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (isCurrent) {
+                            Text(
+                                "当前生效",
+                                fontSize = 10.sp,
+                                color = Success,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier
+                                    .padding(end = 6.dp)
+                                    .background(Success.copy(alpha = 0.12f), RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 5.dp, vertical = 1.dp)
+                            )
+                        }
+                        Text("#${server.order + 1} ${if (server.active) "启用" else "停用"}", fontSize = 11.sp, color = if (server.active) Success else TextSecondary)
+                    }
                 }
                 Switch(
                     checked = server.active,
@@ -229,6 +260,61 @@ private fun ServerCard(
             if (testResult != null) {
                 Spacer(Modifier.height(4.dp))
                 Text(testResult, fontSize = 12.sp, color = if (testResult.startsWith("连接成功")) Success else Error)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CurrentServerBanner(
+    currentUrl: String?,
+    exhausted: Boolean,
+    checking: Boolean,
+    onRefresh: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(10.dp),
+        colors = CardDefaults.cardColors(containerColor = Surface)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("当前生效服务器", fontSize = 12.sp, color = TextSecondary)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    when {
+                        checking -> "正在按顺序检测..."
+                        currentUrl != null -> currentUrl
+                        exhausted -> "无可用服务器"
+                        else -> "尚未检测"
+                    },
+                    fontSize = 13.sp,
+                    color = when {
+                        currentUrl != null && !checking -> Success
+                        exhausted -> Error
+                        else -> TextSecondary
+                    },
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (exhausted && !checking) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "所有地址都无法连接，请点击刷新或修改服务器列表后重试",
+                        fontSize = 11.sp,
+                        color = TextSecondary
+                    )
+                }
+            }
+            if (checking) {
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            } else {
+                TextButton(onClick = onRefresh) {
+                    Text("刷新", fontSize = 12.sp, color = Primary)
+                }
             }
         }
     }

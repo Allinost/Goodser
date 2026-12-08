@@ -50,10 +50,12 @@ fun GoodserNavGraph() {
         RetrofitClient.init(tokenManager)
         val loggedIn = tokenManager.getAccessToken() != null
         val remembered = tokenManager.getRememberMe()
+        startDest = if (loggedIn && remembered) Screen.Inventory.route else Screen.Login.route
+        // 启动时按服务器列表顺序检查，第一个可用的成为当前服务器
+        RetrofitClient.checkServers(force = true)
         if (loggedIn) {
             appViewModel.loadInventories()
         }
-        startDest = if (loggedIn && remembered) Screen.Inventory.route else Screen.Login.route
     }
 
     val showBottomBar = currentRoute != null && bottomNavItems.any { it.screen.route == currentRoute }
