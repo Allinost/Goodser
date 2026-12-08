@@ -39,6 +39,33 @@ class ExportViewModelTest {
     }
 
     @Test
+    fun `load fetches every product page`() = runTest(main.dispatcher) {
+        val paged = object : ProductRepository() {
+            override suspend fun loadProducts(
+                inventoryId: String,
+                page: Int,
+                pageSize: Int,
+            ): Result<PaginatedResp<Product>> {
+                val all = products()
+                val items = when (page) {
+                    1 -> all.take(2)
+                    2 -> all.drop(2)
+                    else -> emptyList()
+                }
+                return Result.success(
+                    PaginatedResp(items = items, hasMore = page == 1, total = all.size)
+                )
+            }
+        }
+        val viewModel = ExportViewModel(FakeExportRepository(), paged)
+
+        viewModel.load("inv-1")
+        advanceUntilIdle()
+
+        assertEquals(3, viewModel.state.value.rows.size)
+    }
+
+    @Test
     fun `toggle and quantity clamp`() = runTest(main.dispatcher) {
         val viewModel = ExportViewModel(FakeExportRepository(), FakeProductRepository(products()))
 

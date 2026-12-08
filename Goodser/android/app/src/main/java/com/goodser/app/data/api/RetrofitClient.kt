@@ -91,6 +91,8 @@ object RetrofitClient {
         val requestUrl = response.request.url
         // 登录相关接口自身返回 401 时不再重试
         if (requestUrl.encodedPath.contains("/auth/")) return@Authenticator null
+        // 已经确认登录失效后，其它并发请求直接失败，避免重复尝试自动重登
+        if (sessionExpiredNotified.get()) return@Authenticator null
         // 同一请求最多重试两次，避免死循环
         if (responseCount(response) >= 2) return@Authenticator null
 

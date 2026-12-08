@@ -77,11 +77,11 @@ class ExportViewModel @JvmOverloads constructor(
         loadedInventory = inventoryId
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, inventoryId = inventoryId, error = null)
-            productRepo.loadProducts(inventoryId, page = 1, pageSize = 100).fold(
-                onSuccess = { page ->
+            loadAllProducts(inventoryId).fold(
+                onSuccess = { products ->
                     _state.value = _state.value.copy(
                         loading = false,
-                        rows = page.items.map { ExportRow(product = it) },
+                        rows = products.map { ExportRow(product = it) },
                         error = null
                     )
                 },
@@ -90,6 +90,20 @@ class ExportViewModel @JvmOverloads constructor(
                 }
             )
         }
+    }
+
+    /** 导出需要覆盖整个库存，按分页把所有商品取完。 */
+    private suspend fun loadAllProducts(inventoryId: String): Result<List<Product>> = runCatching {
+        val all = mutableListOf<Product>()
+        var page = 1
+        while (true) {
+            val resp = productRepo.loadProducts(inventoryId, page, 100).getOrThrow()
+            all += resp.items
+            if (!resp.hasMore || resp.items.isEmpty()) break
+            page++
+            if (page > 100) break
+        }
+        all
     }
 
     fun toggle(productId: String) {

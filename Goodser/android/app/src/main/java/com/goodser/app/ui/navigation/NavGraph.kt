@@ -1,8 +1,10 @@
 ﻿package com.goodser.app.ui.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -16,6 +18,7 @@ import androidx.navigation.navArgument
 import com.goodser.app.data.api.RetrofitClient
 import com.goodser.app.data.api.SessionEvents
 import com.goodser.app.ui.AppViewModel
+import com.goodser.app.ui.SyncEventBus
 import com.goodser.app.ui.auth.LoginScreen
 import com.goodser.app.ui.auth.RegisterScreen
 import com.goodser.app.ui.inbound.*
@@ -46,6 +49,7 @@ fun GoodserNavGraph() {
     val currentRoute = navBackStackEntry?.destination?.route
 
     var startDest by remember { mutableStateOf<String?>(null) }
+    var sessionExpired by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         RetrofitClient.init(tokenManager)
@@ -68,9 +72,37 @@ fun GoodserNavGraph() {
     LaunchedEffect(Unit) {
         SessionEvents.expired.collect { message ->
             android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+            sessionExpired = true
+            val route = navController.currentDestination?.route
+            if (route == Screen.Login.route || route == Screen.Register.route) {
+                return@collect
+            }
+            // 保留当前页面在返回栈中，登录成功后直接回到该页面
             navController.navigate(Screen.Login.route) {
-                popUpTo(0) { inclusive = true }
                 launchSingleTop = true
+            }
+        }
+    }
+
+    // 登录失效后停留在登录页，按返回直接退出应用，避免回到未授权的页面
+    BackHandler(enabled = sessionExpired && currentRoute == Screen.Login.route) {
+        (context as? android.app.Activity)?.moveTaskToBack(true)
+    }
+
+    fun finishAuthentication() {
+        appViewModel.loadInventories()
+        SyncEventBus.notifyRefresh()
+        val previousRoute = navController.previousBackStackEntry?.destination?.route
+        val canReturnToPrevious = sessionExpired &&
+            previousRoute != null &&
+            previousRoute != Screen.Login.route &&
+            previousRoute != Screen.Register.route
+        sessionExpired = false
+        if (canReturnToPrevious) {
+            navController.popBackStack()
+        } else {
+            navController.navigate(Screen.Inventory.route) {
+                popUpTo(0) { inclusive = true }
             }
         }
     }
@@ -118,12 +150,7 @@ fun GoodserNavGraph() {
         ) {
             composable(Screen.Login.route) {
                 LoginScreen(
-                    onLoginSuccess = {
-                        appViewModel.loadInventories()
-                        navController.navigate(Screen.Inventory.route) {
-                            popUpTo(Screen.Login.route) { inclusive = true }
-                        }
-                    },
+                    onLoginSuccess = { finishAuthentication() },
                     onNavigateToRegister = {
                         navController.navigate(Screen.Register.route)
                     }
@@ -131,12 +158,7 @@ fun GoodserNavGraph() {
             }
             composable(Screen.Register.route) {
                 RegisterScreen(
-                    onRegisterSuccess = {
-                        appViewModel.loadInventories()
-                        navController.navigate(Screen.Inventory.route) {
-                            popUpTo(Screen.Login.route) { inclusive = true }
-                        }
-                    },
+                    onRegisterSuccess = { finishAuthentication() },
                     onBack = { navController.popBackStack() }
                 )
             }
@@ -476,6 +498,7 @@ fun GoodserNavGraph() {
                     onReturns = { navController.navigate(Screen.Returns.route) },
                     onDictionaries = { navController.navigate(Screen.Dictionaries.route) },
                     onLogout = {
+                        sessionExpired = false
                         navController.navigate(Screen.Login.route) {
                             popUpTo(0) { inclusive = true }
                         }
