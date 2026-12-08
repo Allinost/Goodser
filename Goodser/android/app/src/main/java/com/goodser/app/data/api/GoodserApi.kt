@@ -306,6 +306,9 @@ interface GoodserApi {
     @DELETE("goodser-catalog/catalog-items/{id}")
     suspend fun deleteCatalogItem(@Path("id") itemId: String): ApiResponse<Any>
 
+    @DELETE("goodser-catalog/catalog-images/{id}")
+    suspend fun deleteCatalogImage(@Path("id") imageId: String): ApiResponse<Any>
+
     // Export
     @POST("zzz-goodser/inventories/{inventoryId}/exports/preview")
     suspend fun previewExport(
@@ -327,4 +330,38 @@ interface GoodserApi {
         @Path("inventoryId") inventoryId: String,
         @Query("limit") limit: Int = 20
     ): ApiResponse<List<ExportJob>>
+
+    @DELETE("zzz-goodser/exports/{eid}")
+    suspend fun deleteExport(@Path("eid") jobId: String): ApiResponse<Any>
+
+    @GET("zzz-goodser/export-templates")
+    suspend fun listExportTemplates(
+        @Query("inventory_id") inventoryId: String? = null
+    ): ApiResponse<List<ExportTemplate>>
+
+    @POST("zzz-goodser/export-templates")
+    suspend fun createExportTemplate(@Body req: ExportTemplateReq): ApiResponse<ExportTemplate>
+
+    @PUT("zzz-goodser/export-templates/{tid}")
+    suspend fun updateExportTemplate(
+        @Path("tid") templateId: String,
+        @Body req: ExportTemplateReq
+    ): ApiResponse<ExportTemplate>
+
+    @DELETE("zzz-goodser/export-templates/{tid}")
+    suspend fun deleteExportTemplate(@Path("tid") templateId: String): ApiResponse<Any>
+
+    // Recognition / embeddings ops
+    @DELETE("zzz-goodser/recognitions")
+    suspend fun purgeRecognitionHistory(): ApiResponse<RecognitionCleanupResult>
+
+    @GET("zzz-goodser/inventories/{inventoryId}/embeddings/stats")
+    suspend fun embeddingStats(
+        @Path("inventoryId") inventoryId: String
+    ): ApiResponse<EmbeddingStats>
+
+    @POST("zzz-goodser/inventories/{inventoryId}/embeddings/rebuild")
+    suspend fun rebuildEmbeddings(
+        @Path("inventoryId") inventoryId: String
+    ): ApiResponse<EmbeddingRebuildResult>
 }

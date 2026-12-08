@@ -4,6 +4,8 @@ import com.goodser.app.MainDispatcherRule
 import com.goodser.app.data.model.ExportJob
 import com.goodser.app.data.model.ExportPreview
 import com.goodser.app.data.model.ExportRequest
+import com.goodser.app.data.model.ExportTemplate
+import com.goodser.app.data.model.ExportTemplateConfig
 import com.goodser.app.data.model.PaginatedResp
 import com.goodser.app.data.model.Product
 import com.goodser.app.data.repository.ExportRepository
@@ -63,6 +65,42 @@ class ExportViewModelTest {
         advanceUntilIdle()
 
         assertEquals(3, viewModel.state.value.rows.size)
+    }
+
+    @Test
+    fun `apply template updates style options`() = runTest(main.dispatcher) {
+        val repo = FakeExportRepository().apply {
+            templateList = listOf(
+                ExportTemplate(
+                    id = "t1",
+                    name = "Test",
+                    config = ExportTemplateConfig(
+                        columns = 5,
+                        width = 3072,
+                        background = "black",
+                        textColor = "light",
+                        format = "jpeg",
+                        showName = false,
+                        title = "Hello"
+                    )
+                )
+            )
+        }
+        val viewModel = ExportViewModel(repo, FakeProductRepository(products()))
+
+        viewModel.load("inv-1")
+        advanceUntilIdle()
+        viewModel.applyTemplate("t1")
+
+        val state = viewModel.state.value
+        assertEquals(5, state.columns)
+        assertEquals(3072, state.width)
+        assertEquals("black", state.background)
+        assertEquals("light", state.textColor)
+        assertEquals("jpeg", state.format)
+        assertFalse(state.showName)
+        assertEquals("Hello", state.title)
+        assertEquals("t1", state.selectedTemplateId)
     }
 
     @Test
@@ -160,6 +198,10 @@ private class FakeProductRepository(private val items: List<Product>) : ProductR
 
 private class FakeExportRepository : ExportRepository() {
     var createRequest: ExportRequest? = null
+    var templateList: List<ExportTemplate> = emptyList()
+
+    override suspend fun templates(inventoryId: String): Result<List<ExportTemplate>> =
+        Result.success(templateList)
 
     override suspend fun preview(inventoryId: String, req: ExportRequest): Result<ExportPreview> =
         Result.success(ExportPreview())

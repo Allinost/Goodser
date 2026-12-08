@@ -76,6 +76,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
         fun createRoute(poolId: String?) = "bundle_pool_edit/${poolId ?: NEW_FLAG}"
     }
     object Stats : Screen("stats", "统计")
+    object Maintenance : Screen("maintenance", "识别与运维")
 }
 
 data class BottomNavItem(

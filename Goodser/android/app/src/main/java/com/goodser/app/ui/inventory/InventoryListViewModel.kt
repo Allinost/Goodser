@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
+private const val PAGE_SIZE = 50
+
 data class InventoryListUiState(
     val inventories: List<Inventory> = emptyList(),
     val currentInventory: Inventory? = null,
@@ -102,17 +104,61 @@ class InventoryListViewModel : ViewModel() {
         }
     }
 
-    fun loadProducts() {
+    private fun hasActiveQuery(): Boolean {
+        val s = _state.value
+        return s.query.isNotBlank() ||
+            s.selectedZone != null ||
+            s.selectedStatusCode != null ||
+            s.selectedTagId != null ||
+            s.selectedSeriesId != null ||
+            s.selectedCharacterId != null ||
+            s.selectedSetTypeId != null ||
+            s.selectedProductTypeId != null ||
+            s.sortBy != null ||
+            s.sortOrder != null
+    }
+
+    private fun buildQuery(page: Int, pageSize: Int): QueryProductsReq {
+        val s = _state.value
+        return QueryProductsReq(
+            inventoryId = s.currentInventory?.id.orEmpty(),
+            keyword = s.query.ifBlank { null },
+            statusCode = s.selectedStatusCode,
+            mainZone = s.selectedZone?.take(1),
+            tagId = s.selectedTagId,
+            seriesId = s.selectedSeriesId,
+            characterId = s.selectedCharacterId,
+            setTypeId = s.selectedSetTypeId,
+            productTypeId = s.selectedProductTypeId,
+            page = page,
+            pageSize = pageSize,
+            sortBy = s.sortBy,
+            sortOrder = s.sortOrder
+        )
+    }
+
+    private var requestSeq = 0
+
+    private fun loadPage(reset: Boolean) {
         val inv = _state.value.currentInventory ?: return
+        if (!reset && (_state.value.loading || !_state.value.hasMore)) return
+        val page = if (reset) 1 else _state.value.page + 1
+        val seq = ++requestSeq
+        _state.value = _state.value.copy(loading = true, error = null)
         viewModelScope.launch {
-            _state.value = _state.value.copy(loading = true, error = null)
-            val page = _state.value.page
-            productRepo.loadProducts(inv.id, page).fold(
+            val result = if (hasActiveQuery()) {
+                productRepo.queryProductsPage(buildQuery(page, PAGE_SIZE))
+            } else {
+                productRepo.loadProducts(inv.id, page, PAGE_SIZE)
+            }
+            if (seq != requestSeq) return@launch
+            result.fold(
                 onSuccess = { resp ->
                     _state.value = _state.value.copy(
-                        products = if (page == 1) resp.items else _state.value.products + resp.items,
-                        hasMore = resp.hasMore,
+                        products = if (reset) resp.items else _state.value.products + resp.items,
                         totalCount = resp.total,
+                        hasMore = resp.hasMore,
+                        page = page,
                         error = null,
                         loading = false
                     )
@@ -122,44 +168,15 @@ class InventoryListViewModel : ViewModel() {
         }
     }
 
-    fun search() {
-        val inv = _state.value.currentInventory ?: return
-        viewModelScope.launch {
-            _state.value = _state.value.copy(loading = true, page = 1)
-            productRepo.queryProductsPage(QueryProductsReq(
-                inventoryId = inv.id,
-                keyword = _state.value.query.ifBlank { null },
-                statusCode = _state.value.selectedStatusCode,
-                mainZone = _state.value.selectedZone?.take(1),
-                tagId = _state.value.selectedTagId,
-                seriesId = _state.value.selectedSeriesId,
-                characterId = _state.value.selectedCharacterId,
-                setTypeId = _state.value.selectedSetTypeId,
-                productTypeId = _state.value.selectedProductTypeId,
-                page = 1,
-                pageSize = 100,
-                sortBy = _state.value.sortBy,
-                sortOrder = _state.value.sortOrder
-            )).fold(
-                onSuccess = { page ->
-                    _state.value = _state.value.copy(
-                        products = page.items,
-                        totalCount = page.total,
-                        hasMore = false,
-                        page = 1,
-                        error = null,
-                        loading = false
-                    )
-                },
-                onFailure = { _state.value = _state.value.copy(loading = false, error = it.message) }
-            )
-        }
-    }
+    fun loadProducts() = loadPage(reset = true)
 
-    fun loadMore() {
-        if (!_state.value.hasMore || _state.value.loading) return
-        _state.value = _state.value.copy(page = _state.value.page + 1)
-        loadProducts()
+    fun search() = loadPage(reset = true)
+
+    fun loadMore() = loadPage(reset = false)
+
+    fun setSort(sortBy: String?, sortOrder: String?) {
+        _state.value = _state.value.copy(sortBy = sortBy, sortOrder = sortOrder)
+        search()
     }
 
     fun setQuery(q: String) { _state.value = _state.value.copy(query = q) }

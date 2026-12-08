@@ -6,6 +6,9 @@ import com.goodser.app.data.model.ExportItemReq
 import com.goodser.app.data.model.ExportJob
 import com.goodser.app.data.model.ExportPreview
 import com.goodser.app.data.model.ExportRequest
+import com.goodser.app.data.model.ExportTemplate
+import com.goodser.app.data.model.ExportTemplateConfig
+import com.goodser.app.data.model.ExportTemplateReq
 import com.goodser.app.data.model.Product
 import com.goodser.app.data.repository.ExportRepository
 import com.goodser.app.data.repository.ProductRepository
@@ -27,6 +30,9 @@ data class ExportUiState(
     val background: String = "white",
     val columns: Int = 4,
     val format: String = "png",
+    val width: Int = 2048,
+    val textColor: String = "auto",
+    val title: String = "",
     val showName: Boolean = true,
     val showPrice: Boolean = true,
     val showQuantity: Boolean = true,
@@ -40,7 +46,13 @@ data class ExportUiState(
     val query: String = "",
     val history: List<ExportJob> = emptyList(),
     val historyLoading: Boolean = false,
-    val historyError: String? = null
+    val historyError: String? = null,
+    val deletingHistoryId: String? = null,
+    val templates: List<ExportTemplate> = emptyList(),
+    val templatesLoading: Boolean = false,
+    val templatesError: String? = null,
+    val selectedTemplateId: String = "",
+    val templateSaving: Boolean = false
 ) {
     val selectedRows: List<ExportRow> get() = rows.filter { it.selected }
     val selectedCount: Int get() = selectedRows.size
@@ -74,7 +86,16 @@ class ExportViewModel @JvmOverloads constructor(
             return
         }
         if (inventoryId == loadedInventory && _state.value.rows.isNotEmpty()) return
+        val changedInventory = loadedInventory != inventoryId
         loadedInventory = inventoryId
+        if (changedInventory) {
+            _state.value = _state.value.copy(
+                inventoryId = inventoryId,
+                selectedTemplateId = "",
+                templates = emptyList()
+            )
+            loadTemplates()
+        }
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, inventoryId = inventoryId, error = null)
             loadAllProducts(inventoryId).fold(
@@ -171,15 +192,43 @@ class ExportViewModel @JvmOverloads constructor(
         _state.value = _state.value.copy(priceDisplay = value, preview = null)
     }
 
-    private fun buildRequest(state: ExportUiState): ExportRequest = ExportRequest(
-        items = state.selectedRows.map { ExportItemReq(id = it.product.id, quantity = it.quantity) },
+    fun setWidth(value: Int) {
+        _state.value = _state.value.copy(width = value.coerceIn(1024, 8192), preview = null)
+    }
+
+    fun setTextColor(value: String) {
+        _state.value = _state.value.copy(textColor = value, preview = null)
+    }
+
+    fun setTitle(value: String) {
+        _state.value = _state.value.copy(title = value, preview = null)
+    }
+
+    private fun templateConfig(state: ExportUiState): ExportTemplateConfig = ExportTemplateConfig(
         columns = state.columns,
+        width = state.width,
         background = state.background,
+        textColor = state.textColor,
         format = state.format,
         showName = state.showName,
         showPrice = state.showPrice,
         showQuantity = state.showQuantity,
-        priceDisplay = state.priceDisplay
+        priceDisplay = state.priceDisplay,
+        title = state.title
+    )
+
+    private fun buildRequest(state: ExportUiState): ExportRequest = ExportRequest(
+        items = state.selectedRows.map { ExportItemReq(id = it.product.id, quantity = it.quantity) },
+        columns = state.columns,
+        width = state.width,
+        background = state.background,
+        textColor = state.textColor,
+        format = state.format,
+        showName = state.showName,
+        showPrice = state.showPrice,
+        showQuantity = state.showQuantity,
+        priceDisplay = state.priceDisplay,
+        title = state.title
     )
 
     /** 预览由服务端计算价格，客户端只展示。 */
@@ -257,6 +306,135 @@ class ExportViewModel @JvmOverloads constructor(
     fun clearHistoryError() {
         if (_state.value.historyError != null) {
             _state.value = _state.value.copy(historyError = null)
+        }
+    }
+
+    fun deleteHistory(jobId: String) {
+        if (jobId.isBlank()) return
+        _state.value = _state.value.copy(deletingHistoryId = jobId, historyError = null)
+        viewModelScope.launch {
+            exportRepo.deleteHistory(jobId).fold(
+                onSuccess = {
+                    _state.value = _state.value.copy(
+                        history = _state.value.history.filterNot { it.id == jobId },
+                        deletingHistoryId = null
+                    )
+                },
+                onFailure = {
+                    _state.value = _state.value.copy(
+                        deletingHistoryId = null,
+                        historyError = it.message ?: "删除导出记录失败"
+                    )
+                }
+            )
+        }
+    }
+
+    fun loadTemplates() {
+        val inventoryId = _state.value.inventoryId
+        if (inventoryId.isBlank()) return
+        _state.value = _state.value.copy(templatesLoading = true, templatesError = null)
+        viewModelScope.launch {
+            exportRepo.templates(inventoryId).fold(
+                onSuccess = {
+                    _state.value = _state.value.copy(templates = it, templatesLoading = false)
+                },
+                onFailure = {
+                    _state.value = _state.value.copy(
+                        templatesLoading = false,
+                        templatesError = it.message ?: "加载导出模板失败"
+                    )
+                }
+            )
+        }
+    }
+
+    fun applyTemplate(templateId: String) {
+        if (templateId.isBlank()) {
+            _state.value = _state.value.copy(selectedTemplateId = "")
+            return
+        }
+        val template = _state.value.templates.firstOrNull { it.id == templateId } ?: return
+        val cfg = template.config ?: return
+        _state.value = _state.value.copy(
+            selectedTemplateId = templateId,
+            columns = cfg.columns.coerceIn(3, 5),
+            width = cfg.width.coerceIn(1024, 8192),
+            background = cfg.background,
+            textColor = cfg.textColor,
+            format = cfg.format,
+            showName = cfg.showName,
+            showPrice = cfg.showPrice,
+            showQuantity = cfg.showQuantity,
+            priceDisplay = cfg.priceDisplay,
+            title = cfg.title,
+            preview = null
+        )
+    }
+
+    fun saveTemplate(name: String) {
+        val current = _state.value
+        val trimmed = name.trim()
+        if (trimmed.isBlank() || current.inventoryId.isBlank() || current.templateSaving) return
+        val req = ExportTemplateReq(
+            inventoryId = current.inventoryId,
+            name = trimmed,
+            config = templateConfig(current),
+            isDefault = false
+        )
+        val existing = current.selectedTemplateId
+        _state.value = current.copy(templateSaving = true, templatesError = null)
+        viewModelScope.launch {
+            val result = if (existing.isNotBlank() && current.templates.any { it.id == existing }) {
+                exportRepo.updateTemplate(existing, req)
+            } else {
+                exportRepo.createTemplate(req)
+            }
+            result.fold(
+                onSuccess = { template ->
+                    _state.value = _state.value.copy(
+                        templateSaving = false,
+                        selectedTemplateId = template.id
+                    )
+                    loadTemplates()
+                },
+                onFailure = {
+                    _state.value = _state.value.copy(
+                        templateSaving = false,
+                        templatesError = it.message ?: "保存导出模板失败"
+                    )
+                }
+            )
+        }
+    }
+
+    fun deleteSelectedTemplate() {
+        val current = _state.value
+        val id = current.selectedTemplateId
+        if (id.isBlank() || current.templateSaving) return
+        _state.value = current.copy(templateSaving = true, templatesError = null)
+        viewModelScope.launch {
+            exportRepo.deleteTemplate(id).fold(
+                onSuccess = {
+                    _state.value = _state.value.copy(
+                        templateSaving = false,
+                        selectedTemplateId = ""
+                    )
+                    loadTemplates()
+                },
+                onFailure = {
+                    _state.value = _state.value.copy(
+                        templateSaving = false,
+                        templatesError = it.message ?: "删除导出模板失败"
+                    )
+                }
+            )
+        }
+    }
+
+    fun clearTemplatesError() {
+        if (_state.value.templatesError != null) {
+            _state.value = _state.value.copy(templatesError = null)
         }
     }
 

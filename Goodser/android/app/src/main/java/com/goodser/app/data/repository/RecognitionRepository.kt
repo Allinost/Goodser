@@ -3,8 +3,11 @@ package com.goodser.app.data.repository
 import com.goodser.app.data.api.RetrofitClient
 import com.goodser.app.data.model.RecognitionApplyItem
 import com.goodser.app.data.model.RecognitionApplyReq
+import com.goodser.app.data.model.RecognitionCleanupResult
 import com.goodser.app.data.model.RecognitionConfirmReq
 import com.goodser.app.data.model.RecognitionJob
+import com.goodser.app.data.model.EmbeddingRebuildResult
+import com.goodser.app.data.model.EmbeddingStats
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -48,5 +51,23 @@ open class RecognitionRepository {
         }
         if (resp.code == 0 && resp.data != null) resp.data
         else throw Exception(resp.message ?: "提交识别结果失败")
+    }
+
+    open suspend fun purgeHistory(): Result<RecognitionCleanupResult> = runCatching {
+        val resp = RetrofitClient.callWithFailover { it.purgeRecognitionHistory() }
+        if (resp.code == 0 && resp.data != null) resp.data
+        else throw Exception(resp.message ?: "清空识别历史失败")
+    }
+
+    open suspend fun embeddingStats(inventoryId: String): Result<EmbeddingStats> = runCatching {
+        val resp = RetrofitClient.callWithFailover { it.embeddingStats(inventoryId) }
+        if (resp.code == 0 && resp.data != null) resp.data
+        else throw Exception(resp.message ?: "加载向量统计失败")
+    }
+
+    open suspend fun rebuildEmbeddings(inventoryId: String): Result<EmbeddingRebuildResult> = runCatching {
+        val resp = RetrofitClient.callWithFailover { it.rebuildEmbeddings(inventoryId) }
+        if (resp.code == 0 && resp.data != null) resp.data
+        else throw Exception(resp.message ?: "重建向量索引失败")
     }
 }

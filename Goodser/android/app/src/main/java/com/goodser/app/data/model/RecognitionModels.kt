@@ -88,3 +88,25 @@ data class RecognitionApplyItem(
     @SerializedName("quantity") val quantity: Int? = null,
     @SerializedName("confirmed") val confirmed: Boolean? = null
 )
+
+data class RecognitionCleanupResult(
+    @SerializedName("deleted_objects") val deletedObjects: Int = 0,
+    @SerializedName("deleted_jobs") val deletedJobs: Long = 0,
+    @SerializedName("failed_objects") val failedObjects: Int = 0,
+    @SerializedName("failed_paths") val failedPaths: List<String> = emptyList()
+)
+
+data class EmbeddingStats(
+    @SerializedName("products") val products: Int = 0,
+    @SerializedName("products_with_image") val productsWithImage: Int = 0,
+    @SerializedName("embeddings") val embeddings: Int = 0,
+    @SerializedName("models") val models: Map<String, Int> = emptyMap()
+)
+
+data class EmbeddingRebuildResult(
+    @SerializedName("total") val total: Int = 0,
+    @SerializedName("indexed") val indexed: Int = 0,
+    @SerializedName("failed") val failed: Int = 0,
+    @SerializedName("model") val model: String? = null,
+    @SerializedName("dim") val dim: Int = 0
+)

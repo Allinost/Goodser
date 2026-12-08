@@ -65,3 +65,33 @@ data class ExportJob(
     val isFinished: Boolean get() = status == "succeeded" || status == "failed"
     val itemCount: Int get() = request?.items?.size ?: 0
 }
+
+data class ExportTemplateConfig(
+    @SerializedName("columns") val columns: Int = 4,
+    @SerializedName("width") val width: Int = 2048,
+    @SerializedName("background") val background: String = "white",
+    @SerializedName("text_color") val textColor: String = "auto",
+    @SerializedName("format") val format: String = "png",
+    @SerializedName("show_name") val showName: Boolean = true,
+    @SerializedName("show_price") val showPrice: Boolean = true,
+    @SerializedName("show_quantity") val showQuantity: Boolean = true,
+    @SerializedName("price_display") val priceDisplay: String = "total",
+    @SerializedName("title") val title: String = ""
+)
+
+data class ExportTemplate(
+    @SerializedName("id") val id: String = "",
+    @SerializedName("inventory_id") val inventoryId: String? = null,
+    @SerializedName("name") val name: String = "",
+    @SerializedName("config") val config: ExportTemplateConfig? = null,
+    @SerializedName("is_default") val isDefault: Boolean = false,
+    @SerializedName("created_at") val createdAt: String = "",
+    @SerializedName("updated_at") val updatedAt: String = ""
+)
+
+data class ExportTemplateReq(
+    @SerializedName("inventory_id") val inventoryId: String,
+    @SerializedName("name") val name: String,
+    @SerializedName("config") val config: ExportTemplateConfig,
+    @SerializedName("is_default") val isDefault: Boolean = false
+)

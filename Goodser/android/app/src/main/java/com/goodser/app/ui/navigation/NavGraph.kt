@@ -348,6 +348,13 @@ fun GoodserNavGraph() {
                     onBack = { navController.popBackStack() }
                 )
             }
+            composable(Screen.Maintenance.route) {
+                MaintenanceScreen(
+                    inventoryId = appState.currentInventory?.id ?: "",
+                    inventoryName = appState.currentInventory?.name ?: "",
+                    onBack = { navController.popBackStack() }
+                )
+            }
             composable(Screen.Returns.route) {
                 ReturnsScreen(
                     inventoryId = appState.currentInventory?.id ?: "",
@@ -497,6 +504,7 @@ fun GoodserNavGraph() {
                     onStats = { navController.navigate(Screen.Stats.route) },
                     onReturns = { navController.navigate(Screen.Returns.route) },
                     onDictionaries = { navController.navigate(Screen.Dictionaries.route) },
+                    onMaintenance = { navController.navigate(Screen.Maintenance.route) },
                     onLogout = {
                         sessionExpired = false
                         navController.navigate(Screen.Login.route) {

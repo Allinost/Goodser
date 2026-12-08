@@ -31,6 +31,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.goodser.app.data.model.ExportJob
+import com.goodser.app.data.model.ExportTemplate
+import com.goodser.app.ui.components.CompactDropdown
+import com.goodser.app.ui.components.ConfirmDialog
 import com.goodser.app.ui.components.NetworkImage
 import com.goodser.app.ui.components.formatDateTime
 import com.goodser.app.ui.theme.*
@@ -45,6 +48,9 @@ fun ExportScreen(
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
     var showHistory by remember { mutableStateOf(false) }
+    var showSaveTemplate by remember { mutableStateOf(false) }
+    var templateName by remember { mutableStateOf("") }
+    var deleteHistoryJob by remember { mutableStateOf<ExportJob?>(null) }
     LaunchedEffect(inventoryId) { viewModel.load(inventoryId) }
 
     Column(
@@ -123,6 +129,18 @@ fun ExportScreen(
                 contentPadding = PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                item {
+                    TemplateOptions(
+                        state = state,
+                        viewModel = viewModel,
+                        onSaveRequest = {
+                            templateName = state.templates
+                                .firstOrNull { it.id == state.selectedTemplateId }?.name.orEmpty()
+                            showSaveTemplate = true
+                        }
+                    )
+                }
+
                 item { StyleOptions(state, viewModel) }
 
                 item {
@@ -261,10 +279,64 @@ fun ExportScreen(
             onRetry = { viewModel.loadHistory() },
             onOpen = { url -> openUrl(context, url) },
             onSave = { url -> downloadToPhone(context, url) },
+            onDelete = { job -> deleteHistoryJob = job },
             onDismiss = {
                 showHistory = false
                 viewModel.clearHistoryError()
             }
+        )
+    }
+
+    if (showSaveTemplate) {
+        AlertDialog(
+            onDismissRequest = { if (!state.templateSaving) showSaveTemplate = false },
+            title = { Text(if (state.selectedTemplateId.isBlank()) "保存为模板" else "更新模板", fontWeight = FontWeight.SemiBold) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = templateName,
+                        onValueChange = { templateName = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("模板名称") },
+                        placeholder = { Text("例如：4 列白底默认版式") }
+                    )
+                    if (!state.templatesError.isNullOrBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(state.templatesError.orEmpty(), color = Error, fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.saveTemplate(templateName)
+                        showSaveTemplate = false
+                    },
+                    enabled = templateName.isNotBlank() && !state.templateSaving
+                ) { Text("保存") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSaveTemplate = false }, enabled = !state.templateSaving) {
+                    Text("取消")
+                }
+            },
+            shape = RoundedCornerShape(12.dp)
+        )
+    }
+
+    val jobToDelete = deleteHistoryJob
+    if (jobToDelete != null) {
+        ConfirmDialog(
+            title = "删除导出记录",
+            message = "确定删除 ${formatDateTime(jobToDelete.createdAt)} 的导出记录吗？已生成的图片可能无法再次下载。",
+            confirmText = "删除",
+            isDestructive = true,
+            onConfirm = {
+                deleteHistoryJob = null
+                viewModel.deleteHistory(jobToDelete.id)
+            },
+            onDismiss = { deleteHistoryJob = null }
         )
     }
 }
@@ -275,6 +347,7 @@ private fun ExportHistoryDialog(
     onRetry: () -> Unit,
     onOpen: (String) -> Unit,
     onSave: (String) -> Unit,
+    onDelete: (ExportJob) -> Unit,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
@@ -304,7 +377,13 @@ private fun ExportHistoryDialog(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(state.history, key = { it.id }) { job ->
-                            ExportHistoryRow(job, onOpen, onSave)
+                            ExportHistoryRow(
+                                job = job,
+                                deleting = state.deletingHistoryId == job.id,
+                                onOpen = onOpen,
+                                onSave = onSave,
+                                onDelete = { onDelete(job) }
+                            )
                         }
                     }
                 }
@@ -320,8 +399,10 @@ private fun ExportHistoryDialog(
 @Composable
 private fun ExportHistoryRow(
     job: ExportJob,
+    deleting: Boolean,
     onOpen: (String) -> Unit,
-    onSave: (String) -> Unit
+    onSave: (String) -> Unit,
+    onDelete: () -> Unit
 ) {
     Card(
         shape = RoundedCornerShape(10.dp),
@@ -354,12 +435,79 @@ private fun ExportHistoryRow(
                 Text(job.error, fontSize = 11.sp, color = Error, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             val url = job.resultUrl
-            if (!url.isNullOrBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!url.isNullOrBlank()) {
                     TextButton(onClick = { onOpen(url) }) { Text("打开", fontSize = 12.sp) }
                     TextButton(onClick = { onSave(url) }) { Text("保存到手机", fontSize = 12.sp) }
                 }
+                TextButton(onClick = onDelete, enabled = !deleting) {
+                    if (deleting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp,
+                            color = Error
+                        )
+                    } else {
+                        Text("删除", fontSize = 12.sp, color = Error)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TemplateOptions(
+    state: ExportUiState,
+    viewModel: ExportViewModel,
+    onSaveRequest: () -> Unit
+) {
+    val selected = state.templates.firstOrNull { it.id == state.selectedTemplateId }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = Surface)
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("导出模板", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                Spacer(Modifier.weight(1f))
+                if (state.templatesLoading) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Primary)
+                }
+            }
+            CompactDropdown(
+                label = "套用模板",
+                value = selected?.name ?: "不使用模板",
+                options = listOf("" to "不使用模板") + state.templates.map { it.id to it.name },
+                onSelect = viewModel::applyTemplate,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(
+                    onClick = onSaveRequest,
+                    enabled = !state.templateSaving,
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(if (selected == null) "保存为模板" else "更新模板", fontSize = 12.sp)
+                }
+                TextButton(
+                    onClick = { viewModel.deleteSelectedTemplate() },
+                    enabled = selected != null && !state.templateSaving
+                ) {
+                    Text("删除模板", fontSize = 12.sp, color = if (selected == null) TextSecondary else Error)
+                }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { viewModel.loadTemplates() }, enabled = !state.templatesLoading) {
+                    Text("刷新", fontSize = 12.sp)
+                }
+            }
+            if (state.templates.isEmpty() && !state.templatesLoading) {
+                Text("暂无模板，保存当前设置即可创建", fontSize = 11.sp, color = TextSecondary)
+            }
+            if (!state.templatesError.isNullOrBlank()) {
+                Text(state.templatesError.orEmpty(), fontSize = 11.sp, color = Error)
             }
         }
     }
@@ -396,6 +544,22 @@ private fun StyleOptions(state: ExportUiState, viewModel: ExportViewModel) {
                 ChipOption("JPEG", "jpeg", state.format, viewModel::setFormat)
             }
 
+            OptionRow(label = "宽度") {
+                listOf(2048, 3072, 4096).forEach { value ->
+                    FilterChip(
+                        selected = state.width == value,
+                        onClick = { viewModel.setWidth(value) },
+                        label = { Text("$value", fontSize = 11.sp) }
+                    )
+                }
+            }
+
+            OptionRow(label = "文字") {
+                ChipOption("自动", "auto", state.textColor, viewModel::setTextColor)
+                ChipOption("深色", "dark", state.textColor, viewModel::setTextColor)
+                ChipOption("浅色", "light", state.textColor, viewModel::setTextColor)
+            }
+
             OptionRow(label = "价格") {
                 ChipOption("总价", "total", state.priceDisplay, viewModel::setPriceDisplay)
                 ChipOption("单件", "unit", state.priceDisplay, viewModel::setPriceDisplay)
@@ -404,6 +568,16 @@ private fun StyleOptions(state: ExportUiState, viewModel: ExportViewModel) {
             SwitchRow("显示名称", state.showName, viewModel::setShowName)
             SwitchRow("显示价格", state.showPrice, viewModel::setShowPrice)
             SwitchRow("显示数量", state.showQuantity, viewModel::setShowQuantity)
+
+            OutlinedTextField(
+                value = state.title,
+                onValueChange = viewModel::setTitle,
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                label = { Text("导出标题（可选）", fontSize = 12.sp) },
+                placeholder = { Text("例如：2026-12-08 商品清单", fontSize = 12.sp) }
+            )
         }
     }
 }

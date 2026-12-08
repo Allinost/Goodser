@@ -73,4 +73,14 @@ class CatalogRepository {
         val resp = RetrofitClient.callWithFailover { it.deleteCatalogItem(itemId) }
         if (resp.code != 0) throw Exception(resp.message ?: "删除柄图失败")
     }
+
+    suspend fun deleteImage(imageId: String): Result<Unit> = runCatching {
+        val resp = RetrofitClient.callWithFailover { it.deleteCatalogImage(imageId) }
+        if (resp.code != 0) throw Exception(resp.message ?: "删除原图失败")
+    }.recoverCatching { e ->
+        if (e is retrofit2.HttpException && e.code() == 404) {
+            throw Exception("后端暂未部署删除原图接口，请先更新服务端")
+        }
+        throw e
+    }
 }

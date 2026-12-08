@@ -65,6 +65,15 @@ fun InventoryListScreen(
     var showFilterSheet by remember { mutableStateOf(false) }
     var sortBy by remember { mutableStateOf<String?>(null) }
     var sortOrder by remember { mutableStateOf<String?>(null) }
+    var sortTouched by remember { mutableStateOf(false) }
+
+    LaunchedEffect(sortBy, sortOrder) {
+        if (!sortTouched) {
+            sortTouched = true
+            return@LaunchedEffect
+        }
+        viewModel.setSort(sortBy, sortOrder)
+    }
     var pullRefreshKey by remember { mutableIntStateOf(0) }
     var selectionMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
